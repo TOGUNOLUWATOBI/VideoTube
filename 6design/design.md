@@ -6,7 +6,7 @@
  | Project Name | Video streaming service |
  | Team Members | Romain Auchet / Oluwatobi Togun / Kedirdin Keyser |
  | Repository URL | https://github.com/dat515-2025/Group-20 |
- | Version | v0.1 (update as you iterate) |
+ | Version | v0.1 |
  | Last Updated | 2025-09-30 |
  
  

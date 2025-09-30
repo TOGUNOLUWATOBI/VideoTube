@@ -51,7 +51,7 @@
  
  
  ### 2.1 System diagram
-mermaid
+```mermaid
 flowchart TB
     subgraph Client
         UI[Web UI - JavaScript]
@@ -91,6 +91,7 @@ flowchart TB
     COMMENT -->|CRUD Comment| DB  
     OBJSTORE -->|Serve via| CDN
     CDN -->|Stream to| UI
+```
 - Components and responsibilities: What does each box do?
  - web UI: user interface => comments, search, upload, video playback;
  - Auth service: users identity verification and profile management
@@ -147,7 +148,7 @@ flowchart TB
  - One Video → One Transcode Job (has) 
  - One Comment → Many Comments (nested replies via parent_id) 
  - Users ↔ Videos (Many-to-Many through Likes table)
-mermaid 
+```mermaid 
 erDiagram
     USERS ||--o{ VIDEOS : uploads
     USERS ||--o{ COMMENTS : writes
@@ -227,6 +228,7 @@ erDiagram
         timestamp created_at
         timestamp resolved_at
     }
+```
 ### 2.3 APIs (REST/gRPC/GraphQL)
  
  

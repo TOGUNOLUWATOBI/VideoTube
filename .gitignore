@@ -1,0 +1,31 @@
+# Go
+*.exe
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Environment files
+.env
+.env.local
+*.env
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+
+# Node
+node_modules/
+/frontend/build
+
+# Terraform
+*.tfstate
+.terraform/
+
+# Logs
+*.log

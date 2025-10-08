@@ -1,0 +1,17 @@
+# Video Streaming Platform
+
+Group 20 - DAT515 2025
+
+## Team
+- Romain Auchet
+- Oluwatobi Togun
+- Kedirdin Keyser
+
+## Structure
+- `services/` - Microservices (auth, upload, video, comment)
+- `frontend/` - React frontend
+- `database/` - Schema and migrations
+- `terraform/` - Infrastructure as Code
+
+## Setup
+Coming soon as we develop...

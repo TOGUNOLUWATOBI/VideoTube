@@ -56,7 +56,9 @@ flowchart LR
     Backend -->|Process| Processing[Processing]
     Processing -->|Update| Storage
     Storage -->|Deliver| CDN[CDN]
+    Database --> Backend[Backend]
     CDN -->|Stream| Client
+
 
 ```
 - Components and responsibilities: What does each box do?

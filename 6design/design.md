@@ -13,18 +13,15 @@
  ## 1. Overview
  
  
- Briefly describe the application and its purpose.
- 
- 
  - Problem statement: What problem are you solving? 
- **We want to create a video streaming service that meets the ever-high demand for video content available online.**
+ **We want to create a video streaming service that meets the ever-high demand for video content available online. We want to try to get a comment section that feel alive and not just feedbacks on the video but questions about the topic that can easily be answered in real time with a discord api**
  
  
  - Target users / personas: Who benefits from this? 
- **People looking for information or entertainment. People who want to share videos.**
+ **People looking for information or entertainment. People who wants to share videos. People who wants interactions with the community or quick responses**
  
  
- - Primary objectives: 3–5 bullet points. 
+ - Primary objectives:
  **-accessibility for everyone** 
  **-possibility to interact with other people** 
  **-intuitive uploading system**
@@ -52,45 +49,15 @@
  
  ### 2.1 System diagram
 ```mermaid
-flowchart TB
-    subgraph Client
-        UI[Web UI - JavaScript]
-    end
-    subgraph API Layer
-        API[API Gateway/Web Server - Go]
-    end
-    subgraph Backend Services
-        AUTH[Auth Service]
-        UPLOAD[Upload Service]
-        VIDEO[Video Service]
-        COMMENT[Comment Service]   
-    end
-    subgraph Processing
-        TRANSCODE[Transcoding Service<br/>Managed - GCP Transcoder]
-    end
-    subgraph Storage
-        DB[(PostgreSQL<br/>Videos, Comments)]
-        OBJSTORE[(Object Storage<br/>Raw & Transcoded Videos)]
-    end
-    subgraph Delivery
-        CDN[CDN<br/>Video Delivery]
-    end
-    UI -->|HTTPS| API
-    API --> AUTH
-    API --> UPLOAD
-    API --> VIDEO
-    API --> COMMENT
-    AUTH --> DB
-    UPLOAD -->|Store raw video| OBJSTORE
-    UPLOAD -->|Trigger| TRANSCODE
-    UPLOAD -->|Save metadata| DB
-    TRANSCODE -->|Process| OBJSTORE
-    TRANSCODE -->|Update status| DB
-    VIDEO -->|Query metadata| DB
-    VIDEO -->|Get video URL| OBJSTORE
-    COMMENT -->|CRUD Comment| DB  
-    OBJSTORE -->|Serve via| CDN
-    CDN -->|Stream to| UI
+flowchart LR
+    Client[Client] -->|Requests| Backend[Backend]
+    Backend -->|Auth/Data| Database[(Database)]
+    Backend -->|Store/Retrieve| Storage[(Storage)]
+    Backend -->|Process| Processing[Processing]
+    Processing -->|Update| Storage
+    Storage -->|Deliver| CDN[CDN]
+    CDN -->|Stream| Client
+
 ```
 - Components and responsibilities: What does each box do?
  - web UI: user interface => comments, search, upload, video playback;
@@ -269,8 +236,6 @@ erDiagram
  |JavaScript (React) | Frontend UI | Component-based architecture, efficient re-rendering, large ecosystem, team familiarity | Vue.js, Angular, Vanilla JS|
  |Go | Backend language | Best for lightweight, fast, cloud-native microservices | Node.js, C#, Java, Python|
  |Microservices Architecture | System design | Easier managing for 3-man team (different people handle different services), independent scaling, fault isolation | Monolithic architecture |
- |Gin Framework | Go HTTP router | Fastest Go web framework, middleware support, JSON validation, simple API | Echo, Fiber, Chi|
- |GORM | Go ORM | Type-safe database operations, auto-migrations, PostgreSQL support, reduces boilerplate | sqlx, Ent, raw SQL|
  |PostgreSQL | Database stack | ACID compliance, excellent performance for comments/videos, JSON support, proven reliability | MySQL, MongoDB, MariaDB|
  |Google Cloud Storage (GCS) | Video object storage | High durability and availability (99.999999999%), direct browser upload, CDN integration, lifecycle policies | AWS S3, Azure Blob, MinIO|
  |Google Cloud Platform (GCP) | Production cloud | $300 free credit, free student account, integrated video services, managed infrastructure, educational pricing | AWS, Azure, DigitalOcean|
@@ -280,14 +245,9 @@ erDiagram
  |Video Intelligence API / Transcoder API | Video processing | Managed transcoding to 360p/480p/720p, thumbnail generation, format conversion | FFmpeg (self-hosted), AWS MediaConvert|
  |Cloud Armor | DDoS protection & WAF | Layer 7 filtering, rate limiting, protects against attacks, IP blocking | Cloudflare WAF, AWS Shield|
  |Secret Manager | Credentials storage | Encrypted secrets, versioning, IAM integration, secure API keys/passwords | Environment variables, HashiCorp Vault|
- |Docker | Containerization | Consistent environments across dev/prod, easy deployment, industry standard | Podman, bare metal|
- |Docker Compose | Local orchestration | Multi-container setup for local development, easy microservices testing | Kubernetes (overkill locally), manual containers|
  |GitHub | Version control & collaboration | Free for students, issue tracking, code review, Actions CI/CD integration | GitLab, Bitbucket|
- |GitHub Actions | CI/CD pipeline | Free for public repos, integrated with GitHub, automated testing/deployment | Jenkins, GitLab CI, CircleCI|
  |Terraform | Infrastructure as Code | Declarative GCP resource management, version-controlled infrastructure, reproducible deployments | Pulumi, CloudFormation, manual console|
  |Docker Hub / GCR | Container registry | Stores Docker images, integrates with CI/CD, automatic builds | GitHub Container Registry, self-hosted registry|
- |Go testing package | Unit testing | Built into Go, table-driven tests, fast execution, benchmarking support | Testify, Ginkgo|
- |testcontainers-go | Integration testing | Real PostgreSQL/Redis in isolated containers for tests, no mocking needed | Mocked databases, shared test DB|
  |SonarQube / SonarCloud | Code quality analysis | Detects bugs, security vulnerabilities, code smells, test coverage tracking | CodeClimate, manual code review|
  |Cloud Logging (Stackdriver) | Centralized logging | Automatic log collection from Cloud Run, query language, long retention | ELK Stack, self-hosted Loki|
  |Cloud Monitoring | Metrics & alerting | Pre-built dashboards, custom metrics, uptime checks, alerting policies | Prometheus + Grafana, Datadog|

@@ -48,16 +48,6 @@ flowchart LR
  - PostgreSql: Relational Database for saving information on comments, video and users 
  - CDN: Content Delivery Network that serves videos for users at different(edge) locations 
  - API Gateway: Serves as Entry point for our different services
- 
- 
- - Data flow: How does data move between components?
- Auth service uses the data from Postgresql.
- Upload service stores video metadata in Postgresql and row video in Object storage. Transcoding service updates metadata and uploads the processed video in the object storage. Crud comment data move between Postgresql and the comment service.Video metadata move between video service and Postgresql. Video service gets video url from Object storage. 
- Object storage serves the video via the CDN that stream to the webUI
- - State management: Where is state stored (DB, cache, object store)?
- Object Storage : raw and transcoded videos 
- Postsqrl : User id…; metadata => comments, title, url, view, likes
- - External dependencies: APIs, third-party services, webhooks.
 
 ### Technologies Used
 

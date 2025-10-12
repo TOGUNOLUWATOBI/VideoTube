@@ -11,9 +11,9 @@
 
 **Group Members**:
 
-- Student number, Name, GitHub username
-- Student number, Name, GitHub username
-- Student number, Name, GitHub username
+- Student number, Romain Auchet, RomainAuchet
+- Student number, Oluwatobi Togun, TOGUNOLUWATOBI
+- 292667, Kedirdin Keyser, kedikeys
 
 **Brief Description**:
 [2-3 sentences describing what your application does and its main purpose]
@@ -25,24 +25,48 @@
 [Describe the overall system architecture. Consider including a diagram using mermaid or linking to an image]
 
 ```mermaid
-graph TD
-    A[Component A] --> B[Component B]
-    B --> C[Component C]
+flowchart LR
+    Client[Client] -->|Requests| Backend[Backend]
+    Backend -->|Auth/Data| Database[(Database)]
+    Backend -->|Store/Retrieve| Storage[(Storage)]
+    Backend -->|Process| Processing[Processing]
+    Processing -->|Update| Storage
+    Storage -->|Deliver| CDN[CDN]
+    Database --> Backend[Backend]
+    CDN -->|Stream| Client
 ```
 
 ### Components
 
-- **Component 1**: [Description of what this component does]
-- **Component 2**: [Description of what this component does]
-- **Component 3**: [Description of what this component does]
+ - web UI: user interface => comments, search, upload, video playback;
+ - Auth service: users identity verification and profile management
+ - Comment service: Service for comments and subcomments
+ - Upload service: Service for uploading images and also triggering Transcoder for video processing
+ - video service: Service for retrieving video url and video metadata 
+ - Transcoding service (Transcoder) : Service Provider Transcoder for converting images into different formats and qualities
+ - Object storage: Resource for object (Videos) storage
+ - PostgreSql: Relational Database for saving information on comments, video and users 
+ - CDN: Content Delivery Network that serves videos for users at different(edge) locations 
+ - API Gateway: Serves as Entry point for our different services
+ 
+ 
+ - Data flow: How does data move between components?
+ Auth service uses the data from Postgresql.
+ Upload service stores video metadata in Postgresql and row video in Object storage. Transcoding service updates metadata and uploads the processed video in the object storage. Crud comment data move between Postgresql and the comment service.Video metadata move between video service and Postgresql. Video service gets video url from Object storage. 
+ Object storage serves the video via the CDN that stream to the webUI
+ - State management: Where is state stored (DB, cache, object store)?
+ Object Storage : raw and transcoded videos 
+ Postsqrl : User id…; metadata => comments, title, url, view, likes
+ - External dependencies: APIs, third-party services, webhooks.
 
 ### Technologies Used
 
-- **Backend**: [e.g., Go, Node.js, Python]
-- **Database**: [e.g., PostgreSQL, MongoDB, Redis]
-- **Cloud Services**: [e.g., AWS EC2, Google Cloud Run, Azure Functions]
-- **Container Orchestration**: [e.g., Docker, Kubernetes]
-- **Other**: [List other significant technologies]
+- **Backend**: Go
+- **Database**: PostgreSQL
+- **Cloud Services**: Google Cloud Platform, Google Cloud Storage, Cloud Run, Cloud Load Balancer
+Video Intelligence API, Transcoder API, Cloud Armor, Secret Manager, Cloud Logging, Cloud Monitoring, Cloud Trace.
+- **Container Orchestration**: Docker Hub, GCR, Terraform
+- **Other**: JavaScript(React), Microservices Architecture, Github, SonarQube, SonarCloud
 
 ## Prerequisites
 

@@ -16,7 +16,7 @@
 - 292667, Kedirdin Keyser, kedikeys
 
 **Brief Description**:
-[2-3 sentences describing what your application does and its main purpose]
+Our application is a cloud based video streaming platform that allows users to upload, process, and stream videos seamlessly from anywhere. It automatically handles video transcoding, storage, and delivery through a CDN ensuring fast and reliable playback. The platform also enables community interaction through comments, likes, and user profiles creating an engaging viewing experience.
 
 ## Architecture Overview
 
@@ -87,8 +87,8 @@ Video Intelligence API, Transcoder API, Cloud Armor, Secret Manager, Cloud Loggi
 ### 1. Clone the Repository
 
 ```bash
-git clone [your-repository-url]
-cd [repository-name]
+git clone https://github.com/dat515-2025/Group-20.git
+cd Group-20
 ```
 
 ### 2. Install Dependencies

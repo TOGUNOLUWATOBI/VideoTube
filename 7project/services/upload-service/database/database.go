@@ -2,6 +2,7 @@ package database
 
 import (
 	"log"
+	"upload/models"
 
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"

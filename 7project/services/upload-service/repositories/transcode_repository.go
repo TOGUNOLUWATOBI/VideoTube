@@ -2,6 +2,7 @@ package repositories
 
 import (
 	"gorm.io/gorm"
+	"upload/models"
 )
 
 type TranscodeJobRepository interface {

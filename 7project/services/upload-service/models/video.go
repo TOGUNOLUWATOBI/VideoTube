@@ -1,6 +1,11 @@
 package models
 
 import (
+	"database/sql/driver"
+	"encoding/json"
+	"fmt"
+	"time"
+
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
@@ -62,7 +67,7 @@ type TranscodeJob struct {
 	ErrorMsg string `gorm:"type:text" json:"error_msg,omitempty"`
 
 	// Output URLs for different qualities
-	URLs TranscodedURLs `gorm:"type:jsonb" json:"urls,omitempty"`
+	URLs TranscodedURLs `gorm:"type:text" json:"urls,omitempty"`
 
 	// Google Cloud specific
 	GoogleJobName string `gorm:"type:varchar(500)" json:"google_job_name"`
@@ -85,6 +90,44 @@ type TranscodedURLs struct {
 	SD480     string `json:"sd_480,omitempty"`    // 854x480
 	SD360     string `json:"sd_360,omitempty"`    // 640x360
 	Thumbnail string `json:"thumbnail,omitempty"` // Thumbnail image
+}
+
+// Scan implements sql.Scanner interface for reading from database
+func (u *TranscodedURLs) Scan(value interface{}) error {
+	if value == nil {
+		*u = TranscodedURLs{}
+		return nil
+	}
+
+	var data []byte
+	switch v := value.(type) {
+	case string:
+		data = []byte(v)
+	case []byte:
+		data = v
+	default:
+		return fmt.Errorf("cannot scan %T into TranscodedURLs", value)
+	}
+
+	if len(data) == 0 {
+		*u = TranscodedURLs{}
+		return nil
+	}
+
+	return json.Unmarshal(data, u)
+}
+
+// Value implements driver.Valuer interface for writing to database
+func (u TranscodedURLs) Value() (driver.Value, error) {
+	if u == (TranscodedURLs{}) {
+		return "{}", nil
+	}
+
+	data, err := json.Marshal(u)
+	if err != nil {
+		return nil, err
+	}
+	return string(data), nil
 }
 
 // BeforeCreate will set a UUID rather than relying on the database

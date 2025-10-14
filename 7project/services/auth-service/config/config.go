@@ -16,6 +16,14 @@ type Config struct {
 	MicrosoftClientID    string
 	MicrosoftClientSecret string
 	MicrosoftRedirectURL string
+	// Email configuration
+	SMTPHost     string
+	SMTPPort     string
+	SMTPUsername string
+	SMTPPassword string
+	SMTPFrom     string
+	// Frontend URL for email links
+	FrontendURL string
 }
 
 // Load reads configuration from environment variables.
@@ -45,5 +53,19 @@ func Load() (*Config, error) {
 		MicrosoftClientID:    os.Getenv("MICROSOFT_CLIENT_ID"),
 		MicrosoftClientSecret: os.Getenv("MICROSOFT_CLIENT_SECRET"),
 		MicrosoftRedirectURL: os.Getenv("MICROSOFT_REDIRECT_URL"),
+		SMTPHost:             os.Getenv("SMTP_HOST"),
+		SMTPPort:             os.Getenv("SMTP_PORT"),
+		SMTPUsername:         os.Getenv("SMTP_USERNAME"),
+		SMTPPassword:         os.Getenv("SMTP_PASSWORD"),
+		SMTPFrom:             os.Getenv("SMTP_FROM"),
+		FrontendURL:          getEnvWithDefault("FRONTEND_URL", "http://localhost:3000"),
 	}, nil
+}
+
+func getEnvWithDefault(key, defaultValue string) string {
+	value := os.Getenv(key)
+	if value == "" {
+		return defaultValue
+	}
+	return value
 }

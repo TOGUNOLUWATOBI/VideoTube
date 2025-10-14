@@ -16,7 +16,11 @@ func Init(dsn string) (*gorm.DB, error) {
 	}
  
 	log.Println("Running database migrations...")
-	db.AutoMigrate(&models.User{})
+	err = db.AutoMigrate(&models.User{})
+	if err != nil {
+		log.Printf("Migration failed: %v", err)
+		return nil, err
+	}
  
 	return db, nil
 }

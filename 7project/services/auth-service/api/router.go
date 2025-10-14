@@ -1,50 +1,50 @@
 package api
 
 import (
-	"github.com/gin-gonic/gin"
-	"github.com/gin-contrib/cors"
-	"github.com/gin-contrib/secure"
-	"gorm.io/gorm"
-	"auth/middleware"
 	"auth/config"
 	"auth/controllers"
-	"auth/services"
+	_ "auth/docs"
+	"auth/middleware"
 	"auth/repositories"
+	"auth/services"
+	"github.com/gin-contrib/cors"
+	"github.com/gin-contrib/secure"
+	"github.com/gin-gonic/gin"
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
-	_ "auth/docs"
+	"gorm.io/gorm"
 )
 
 // SetupRouter configures the Gin router with all the API endpoints.
 func SetupRouter(db *gorm.DB, jwtSecret string) *gin.Engine {
 	r := gin.Default()
-	
+
 	// Load configuration - use default values for testing if env vars are not set
 	cfg, err := config.Load()
 	if err != nil {
 		// Use default config for testing
 		cfg = &config.Config{
-			Port:                 "8081",
-			DatabaseURL:          "sqlite://:memory:",
-			JWTSecret:            "testsecret",
-			GoogleClientID:       "test-google-client-id",
-			GoogleClientSecret:   "test-google-client-secret",
-			GoogleRedirectURL:    "http://localhost:8081/api/v1/auth/google/callback",
-			MicrosoftClientID:    "test-microsoft-client-id",
+			Port:                  "8081",
+			DatabaseURL:           "sqlite://:memory:",
+			JWTSecret:             "testsecret",
+			GoogleClientID:        "test-google-client-id",
+			GoogleClientSecret:    "test-google-client-secret",
+			GoogleRedirectURL:     "http://localhost:8081/api/v1/auth/google/callback",
+			MicrosoftClientID:     "test-microsoft-client-id",
 			MicrosoftClientSecret: "test-microsoft-client-secret",
-			MicrosoftRedirectURL: "http://localhost:8081/api/v1/auth/microsoft/callback",
-			SMTPHost:             "localhost",
-			SMTPPort:             "587",
-			SMTPUsername:         "test@example.com",
-			SMTPPassword:         "testpassword",
-			SMTPFrom:             "test@example.com",
-			FrontendURL:          "http://localhost:3000",
+			MicrosoftRedirectURL:  "http://localhost:8081/api/v1/auth/microsoft/callback",
+			SMTPHost:              "localhost",
+			SMTPPort:              "587",
+			SMTPUsername:          "test@example.com",
+			SMTPPassword:          "testpassword",
+			SMTPFrom:              "test@example.com",
+			FrontendURL:           "http://localhost:3000",
 		}
 	}
 
 	// CORS configuration
 	config := cors.DefaultConfig()
-	config.AllowOrigins = []string{"http://localhost:3000", "http://localhost:8080"}
+	config.AllowOrigins = []string{"http://localhost:3000", "http://localhost:8081"}
 	config.AllowCredentials = true
 	config.AllowHeaders = []string{"Origin", "Content-Length", "Content-Type", "Authorization"}
 	r.Use(cors.New(config))
@@ -54,7 +54,8 @@ func SetupRouter(db *gorm.DB, jwtSecret string) *gin.Engine {
 	secureConfig.FrameDeny = true
 	secureConfig.ContentTypeNosniff = true
 	secureConfig.BrowserXssFilter = true
-	secureConfig.ContentSecurityPolicy = "default-src 'self'"
+	// In the "Security middleware" section
+	secureConfig.ContentSecurityPolicy = "default-src 'self'; img-src 'self' data:;"
 	secureConfig.SSLRedirect = false // Allow HTTP in development
 	r.Use(secure.New(secureConfig))
 
@@ -63,7 +64,7 @@ func SetupRouter(db *gorm.DB, jwtSecret string) *gin.Engine {
 	emailService := services.NewEmailService(cfg)
 	authService := services.NewAuthService(userRepo, emailService, jwtSecret)
 	oauthService := services.NewOAuthService(userRepo, jwtSecret)
-	
+
 	// Initialize controllers
 	authController := controllers.NewAuthController(authService)
 	oauthController := controllers.NewOAuthController(authService, oauthService, cfg)
@@ -75,7 +76,7 @@ func SetupRouter(db *gorm.DB, jwtSecret string) *gin.Engine {
 	authRoutes.POST("/verify-email", authController.VerifyEmail)
 	authRoutes.POST("/forgot-password", authController.ForgotPassword)
 	authRoutes.POST("/reset-password", authController.ResetPassword)
-	
+
 	// Refresh token route with specific middleware
 	refreshRoutes := authRoutes.Group("/")
 	refreshRoutes.Use(middleware.RefreshTokenMiddleware(jwtSecret))

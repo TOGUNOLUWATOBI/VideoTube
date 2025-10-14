@@ -9,7 +9,6 @@ import (
 	"auth/repositories"
 
 	"github.com/google/uuid"
-	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 )
 
@@ -61,15 +60,15 @@ func (s *oauthService) ProcessOAuthLogin(provider, providerID, email, name, avat
 		} else {
 			// Create new user
 			user = &models.User{
-				ID:          uuid.New().String(),
-				Username:    name,
-				Email:       email,
-				AvatarURL:   avatarURL,
-				Provider:    provider,
-				ProviderID:  providerID,
+				ID:            uuid.New().String(),
+				Username:      name,
+				Email:         email,
+				AvatarURL:     avatarURL,
+				Provider:      provider,
+				ProviderID:    providerID,
 				EmailVerified: true, // OAuth users are automatically verified
-				CreatedAt:   time.Now(),
-				UpdatedAt:   time.Now(),
+				CreatedAt:     time.Now(),
+				UpdatedAt:     time.Now(),
 			}
 
 			if err := s.userRepo.Create(user); err != nil {
@@ -89,14 +88,6 @@ func (s *oauthService) ProcessOAuthLogin(provider, providerID, email, name, avat
 		return nil, err
 	}
 
-	// Update user's refresh token
-	hashedRefreshToken, err := bcrypt.GenerateFromPassword([]byte(refreshToken), bcrypt.DefaultCost)
-	if err != nil {
-		return nil, err
-	}
-
-	user.RefreshToken = string(hashedRefreshToken)
-	user.UpdatedAt = time.Now()
 	if err := s.userRepo.Update(user); err != nil {
 		return nil, err
 	}

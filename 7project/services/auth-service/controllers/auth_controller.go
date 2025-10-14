@@ -77,6 +77,7 @@ func (ac *AuthController) SignUp(c *gin.Context) {
 
 	c.JSON(http.StatusCreated, gin.H{
 		"message": "User created successfully. Please check your email for verification.",
+		"user_id": user.ID,
 		"user": gin.H{
 			"id":       user.ID,
 			"username": user.Username,
@@ -272,14 +273,14 @@ func (ac *AuthController) GetProfile(c *gin.Context) {
 
 	// Don't return sensitive information
 	response := gin.H{
-		"id":           user.ID,
-		"username":     user.Username,
-		"email":        user.Email,
-		"avatar_url":   user.AvatarURL,
+		"id":             user.ID,
+		"username":       user.Username,
+		"email":          user.Email,
+		"avatar_url":     user.AvatarURL,
 		"email_verified": user.EmailVerified,
-		"provider":     user.Provider,
-		"created_at":   user.CreatedAt,
-		"updated_at":   user.UpdatedAt,
+		"provider":       user.Provider,
+		"created_at":     user.CreatedAt,
+		"updated_at":     user.UpdatedAt,
 	}
 
 	c.JSON(http.StatusOK, response)
@@ -329,13 +330,13 @@ func (ac *AuthController) UpdateProfile(c *gin.Context) {
 
 	// Don't return sensitive information
 	response := gin.H{
-		"id":          user.ID,
-		"username":    user.Username,
-		"email":       user.Email,
-		"avatar_url":  user.AvatarURL,
+		"id":             user.ID,
+		"username":       user.Username,
+		"email":          user.Email,
+		"avatar_url":     user.AvatarURL,
 		"email_verified": user.EmailVerified,
-		"provider":    user.Provider,
-		"updated_at":  user.UpdatedAt,
+		"provider":       user.Provider,
+		"updated_at":     user.UpdatedAt,
 	}
 
 	c.JSON(http.StatusOK, response)

@@ -1,15 +1,14 @@
 package services
 
 import (
-	"fmt"
-	"time"
-	"errors"
 	"auth/auth"
 	"auth/models"
 	"auth/repositories"
+	"errors"
+	"fmt"
 	"github.com/google/uuid"
-	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
+	"time"
 )
 
 type AuthService interface {
@@ -62,12 +61,12 @@ func (s *authService) SignUp(username, email, password string) (*models.User, er
 
 	// Create user
 	user := &models.User{
-		ID:           uuid.New().String(),
-		Username:     username,
-		Email:        email,
+		ID:            uuid.New().String(),
+		Username:      username,
+		Email:         email,
 		EmailVerified: false,
-		CreatedAt:    time.Now(),
-		UpdatedAt:    time.Now(),
+		CreatedAt:     time.Now(),
+		UpdatedAt:     time.Now(),
 	}
 
 	// Set password
@@ -116,18 +115,6 @@ func (s *authService) Login(email, password string) (*LoginResult, error) {
 
 	refreshToken, err := auth.GenerateRefreshTokenJWT(user.ID, s.jwtSecret)
 	if err != nil {
-		return nil, err
-	}
-
-	// Hash and store refresh token
-	hashedRefreshToken, err := bcrypt.GenerateFromPassword([]byte(refreshToken), bcrypt.DefaultCost)
-	if err != nil {
-		return nil, err
-	}
-
-	user.RefreshToken = string(hashedRefreshToken)
-	user.UpdatedAt = time.Now()
-	if err := s.userRepo.Update(user); err != nil {
 		return nil, err
 	}
 
@@ -206,7 +193,6 @@ func (s *authService) ResetPassword(token, newPassword string) error {
 	// Clear reset token and refresh tokens
 	user.PasswordResetToken = ""
 	user.PasswordResetExpiry = nil
-	user.RefreshToken = "" // Invalidate all refresh tokens
 	user.UpdatedAt = time.Now()
 
 	return s.userRepo.Update(user)

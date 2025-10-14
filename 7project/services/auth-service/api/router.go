@@ -6,6 +6,10 @@ import (
 	"github.com/gin-contrib/secure"
 	"gorm.io/gorm"
 	"auth/middleware"
+	"auth/config"
+	"auth/controllers"
+	"auth/services"
+	"auth/repositories"
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
 	_ "auth/docs"
@@ -14,6 +18,29 @@ import (
 // SetupRouter configures the Gin router with all the API endpoints.
 func SetupRouter(db *gorm.DB, jwtSecret string) *gin.Engine {
 	r := gin.Default()
+	
+	// Load configuration - use default values for testing if env vars are not set
+	cfg, err := config.Load()
+	if err != nil {
+		// Use default config for testing
+		cfg = &config.Config{
+			Port:                 "8081",
+			DatabaseURL:          "sqlite://:memory:",
+			JWTSecret:            "testsecret",
+			GoogleClientID:       "test-google-client-id",
+			GoogleClientSecret:   "test-google-client-secret",
+			GoogleRedirectURL:    "http://localhost:8081/api/v1/auth/google/callback",
+			MicrosoftClientID:    "test-microsoft-client-id",
+			MicrosoftClientSecret: "test-microsoft-client-secret",
+			MicrosoftRedirectURL: "http://localhost:8081/api/v1/auth/microsoft/callback",
+			SMTPHost:             "localhost",
+			SMTPPort:             "587",
+			SMTPUsername:         "test@example.com",
+			SMTPPassword:         "testpassword",
+			SMTPFrom:             "test@example.com",
+			FrontendURL:          "http://localhost:3000",
+		}
+	}
 
 	// CORS configuration
 	config := cors.DefaultConfig()
@@ -31,37 +58,44 @@ func SetupRouter(db *gorm.DB, jwtSecret string) *gin.Engine {
 	secureConfig.SSLRedirect = false // Allow HTTP in development
 	r.Use(secure.New(secureConfig))
 
-	// Create a new handler instance
-	h := NewHandler(db, jwtSecret)
+	// Initialize dependencies
+	userRepo := repositories.NewUserRepository(db)
+	emailService := services.NewEmailService(cfg)
+	authService := services.NewAuthService(userRepo, emailService, jwtSecret)
+	oauthService := services.NewOAuthService(userRepo, jwtSecret)
+	
+	// Initialize controllers
+	authController := controllers.NewAuthController(authService)
+	oauthController := controllers.NewOAuthController(authService, oauthService, cfg)
 
 	// Public routes under /api/v1/auth
 	authRoutes := r.Group("/api/v1/auth")
-	authRoutes.POST("/signup", h.SignUp)
-	authRoutes.POST("/login", h.Login)
-	authRoutes.POST("/verify-email", h.VerifyEmail)
-	authRoutes.POST("/forgot-password", h.ForgotPassword)
-	authRoutes.POST("/reset-password", h.ResetPassword)
+	authRoutes.POST("/signup", authController.SignUp)
+	authRoutes.POST("/login", authController.Login)
+	authRoutes.POST("/verify-email", authController.VerifyEmail)
+	authRoutes.POST("/forgot-password", authController.ForgotPassword)
+	authRoutes.POST("/reset-password", authController.ResetPassword)
 	
 	// Refresh token route with specific middleware
 	refreshRoutes := authRoutes.Group("/")
 	refreshRoutes.Use(middleware.RefreshTokenMiddleware(jwtSecret))
-	refreshRoutes.POST("/refresh", h.RefreshToken)
+	refreshRoutes.POST("/refresh", authController.RefreshToken)
 
 	// Health check endpoint
-	authRoutes.GET("/healthz", h.HealthCheck)
+	authRoutes.GET("/healthz", authController.HealthCheck)
+
+	// Protected routes with auth middleware
+	protectedRoutes := authRoutes.Group("/")
+	protectedRoutes.Use(middleware.AuthMiddleware(jwtSecret))
+	protectedRoutes.GET("/profile", authController.GetProfile)
+	protectedRoutes.PUT("/profile", authController.UpdateProfile)
+	protectedRoutes.POST("/resend-verification", authController.ResendVerification)
 
 	// OAuth routes
-	authRoutes.GET("/google/login", h.GoogleLogin)
-	authRoutes.GET("/google/callback", h.GoogleCallback)
-	authRoutes.GET("/microsoft/login", h.MicrosoftLogin)
-	authRoutes.GET("/microsoft/callback", h.MicrosoftCallback)
-
-	// Protected routes
-	protected := authRoutes.Group("/")
-	protected.Use(middleware.AuthMiddleware(jwtSecret))
-	protected.GET("/profile", h.GetProfile)
-	protected.PUT("/profile", h.UpdateProfile)
-	protected.POST("/resend-verification", h.ResendVerification)
+	authRoutes.GET("/google/login", oauthController.GoogleLogin)
+	authRoutes.GET("/google/callback", oauthController.GoogleCallback)
+	authRoutes.GET("/microsoft/login", oauthController.MicrosoftLogin)
+	authRoutes.GET("/microsoft/callback", oauthController.MicrosoftCallback)
 
 	// Swagger documentation
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))

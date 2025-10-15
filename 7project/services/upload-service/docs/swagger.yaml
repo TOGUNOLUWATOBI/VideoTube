@@ -1,0 +1,440 @@
+definitions:
+  models.TranscodeJob:
+    properties:
+      created_at:
+        description: Timestamps
+        type: string
+      error_msg:
+        type: string
+      finished_at:
+        type: string
+      google_job_id:
+        type: string
+      google_job_name:
+        description: Google Cloud specific
+        type: string
+      id:
+        type: string
+      location:
+        type: string
+      progress:
+        description: Progress tracking
+        type: integer
+      started_at:
+        type: string
+      status:
+        $ref: '#/definitions/models.TranscodeJobStatus'
+      updated_at:
+        type: string
+      urls:
+        allOf:
+        - $ref: '#/definitions/models.TranscodedURLs'
+        description: Output URLs for different qualities
+      video:
+        allOf:
+        - $ref: '#/definitions/models.Video'
+        description: Relationships
+      video_id:
+        type: string
+    type: object
+  models.TranscodeJobStatus:
+    enum:
+    - pending
+    - running
+    - succeeded
+    - failed
+    - cancelled
+    type: string
+    x-enum-varnames:
+    - TranscodeJobStatusPending
+    - TranscodeJobStatusRunning
+    - TranscodeJobStatusSucceeded
+    - TranscodeJobStatusFailed
+    - TranscodeJobStatusCancelled
+  models.TranscodedURLs:
+    properties:
+      hd_720:
+        description: 1280x720
+        type: string
+      hd_1080:
+        description: 1920x1080
+        type: string
+      sd_360:
+        description: 640x360
+        type: string
+      sd_480:
+        description: 854x480
+        type: string
+      thumbnail:
+        description: Thumbnail image
+        type: string
+    type: object
+  models.Video:
+    properties:
+      created_at:
+        description: Timestamps
+        type: string
+      description:
+        type: string
+      duration:
+        description: in seconds
+        type: integer
+      file_size:
+        description: File metadata
+        type: integer
+      filename:
+        type: string
+      format:
+        type: string
+      id:
+        type: string
+      original_url:
+        type: string
+      resolution:
+        type: string
+      status:
+        $ref: '#/definitions/models.VideoStatus'
+      title:
+        type: string
+      transcode_job:
+        allOf:
+        - $ref: '#/definitions/models.TranscodeJob'
+        description: Relationships
+      updated_at:
+        type: string
+      user_id:
+        type: string
+    type: object
+  models.VideoStatus:
+    enum:
+    - queued
+    - processing
+    - ready
+    - failed
+    type: string
+    x-enum-varnames:
+    - VideoStatusQueued
+    - VideoStatusProcessing
+    - VideoStatusReady
+    - VideoStatusFailed
+host: localhost:8082
+info:
+  contact:
+    email: support@videostream.com
+    name: API Support
+    url: http://localhost:8082/support
+  description: Video upload and transcoding service for the streaming platform
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+  termsOfService: http://swagger.io/terms/
+  title: Upload Service API
+  version: "1.0"
+paths:
+  /api/v1/upload/healthz:
+    get:
+      description: Check if the upload service is running
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Health Check
+      tags:
+      - Health
+  /api/v1/upload/video:
+    post:
+      consumes:
+      - multipart/form-data
+      description: Upload a video file for processing and transcoding
+      parameters:
+      - description: Video file
+        in: formData
+        name: file
+        required: true
+        type: file
+      - description: Video title
+        in: formData
+        name: title
+        required: true
+        type: string
+      - description: Video description
+        in: formData
+        name: description
+        type: string
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.Video'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "413":
+          description: Request Entity Too Large
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Upload Video
+      tags:
+      - Upload
+  /api/v1/upload/video/{id}:
+    delete:
+      description: Delete a video and all associated files
+      parameters:
+      - description: Video ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete Video
+      tags:
+      - Upload
+    get:
+      description: Get video details by ID
+      parameters:
+      - description: Video ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Video'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get Video
+      tags:
+      - Upload
+  /api/v1/upload/video/{id}/stream-urls:
+    get:
+      description: Get fresh signed URLs for streaming all quality versions of a video
+      parameters:
+      - description: Video ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get Video Stream URLs
+      tags:
+      - Upload
+  /api/v1/upload/videos:
+    get:
+      description: Get all videos uploaded by the authenticated user
+      parameters:
+      - default: 1
+        description: Page number
+        in: query
+        name: page
+        type: integer
+      - default: 10
+        description: Items per page
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get User Videos
+      tags:
+      - Upload
+  /api/v1/upload/webhook/transcoding:
+    post:
+      consumes:
+      - application/json
+      description: Receive webhook notifications from Google Transcoder
+      parameters:
+      - description: Webhook signature
+        in: header
+        name: X-Webhook-Signature
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Transcoding Webhook
+      tags:
+      - Webhook
+securityDefinitions:
+  BearerAuth:
+    description: Type "Bearer" followed by a space and JWT token.
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

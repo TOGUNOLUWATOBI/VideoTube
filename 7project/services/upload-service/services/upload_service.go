@@ -19,6 +19,7 @@ type UploadService interface {
 	GetUserVideos(ctx context.Context, userID string) ([]*models.Video, error)
 	DeleteVideo(ctx context.Context, videoID, userID string) error
 	UpdateVideoStatus(ctx context.Context, videoID string, status models.VideoStatus) error
+	GetVideoStreamURLs(ctx context.Context, videoID string) (*models.TranscodedURLs, error)
 }
 
 type uploadService struct {
@@ -212,4 +213,58 @@ func (s *uploadService) deleteTranscodedFiles(ctx context.Context, videoID strin
 	// In a real implementation, you would list all objects with this prefix and delete them
 	// For now, we'll just log the action
 	fmt.Printf("Would delete transcoded files at path: %s\n", basePath)
+}
+
+func (s *uploadService) GetVideoStreamURLs(ctx context.Context, videoID string) (*models.TranscodedURLs, error) {
+	// Get video with transcode job
+	video, err := s.videoRepo.GetWithTranscodeJob(videoID)
+	if err != nil {
+		return nil, fmt.Errorf("video not found: %w", err)
+	}
+
+	// Check if video is ready
+	if video.Status != models.VideoStatusReady {
+		return nil, fmt.Errorf("video is not ready for streaming, current status: %s", video.Status)
+	}
+
+	// Check if transcode job exists
+	if video.TranscodeJob == nil {
+		return nil, fmt.Errorf("transcode job not found for video")
+	}
+
+	// Generate fresh signed URLs for all qualities (24 hour expiration)
+	basePath := fmt.Sprintf("transcoded/%s", videoID)
+	expiration := 24 * time.Hour
+
+	urls := &models.TranscodedURLs{}
+
+	// Generate signed URL for 1080p
+	if url, err := s.storageService.GetSignedURL(ctx, fmt.Sprintf("%s/video_1080p.mp4", basePath), expiration); err == nil {
+		urls.HD1080 = url
+	} else {
+		return nil, fmt.Errorf("failed to generate 1080p URL: %w", err)
+	}
+
+	// Generate signed URL for 720p
+	if url, err := s.storageService.GetSignedURL(ctx, fmt.Sprintf("%s/video_720p.mp4", basePath), expiration); err == nil {
+		urls.HD720 = url
+	} else {
+		return nil, fmt.Errorf("failed to generate 720p URL: %w", err)
+	}
+
+	// Generate signed URL for 480p
+	if url, err := s.storageService.GetSignedURL(ctx, fmt.Sprintf("%s/video_480p.mp4", basePath), expiration); err == nil {
+		urls.SD480 = url
+	} else {
+		return nil, fmt.Errorf("failed to generate 480p URL: %w", err)
+	}
+
+	// Generate signed URL for 360p
+	if url, err := s.storageService.GetSignedURL(ctx, fmt.Sprintf("%s/video_360p.mp4", basePath), expiration); err == nil {
+		urls.SD360 = url
+	} else {
+		return nil, fmt.Errorf("failed to generate 360p URL: %w", err)
+	}
+
+	return urls, nil
 }

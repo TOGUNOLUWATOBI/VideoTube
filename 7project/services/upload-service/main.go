@@ -11,7 +11,6 @@
 // @license.url https://opensource.org/licenses/MIT
 
 // @host localhost:8082
-// @BasePath /api/v1/upload
 
 // @securityDefinitions.apikey BearerAuth
 // @in header
@@ -20,13 +19,19 @@
 
 package main
 
+//go:generate swag init --parseDependency
+
 import (
+	"context"
 	"fmt"
 	"log"
+	"time"
 
 	"upload/api"
 	"upload/config"
 	"upload/database"
+	"upload/repositories"
+	"upload/services"
 
 	"github.com/joho/godotenv"
 )
@@ -48,6 +53,27 @@ func main() {
 	if err != nil {
 		log.Fatalf("Failed to connect to database: %v", err)
 	}
+
+	// Initialize repositories for the poller
+	videoRepo := repositories.NewVideoRepository(db)
+	transcodeRepo := repositories.NewTranscodeJobRepository(db)
+
+	// Initialize services for the poller
+	storageService, err := services.NewStorageService(cfg)
+	if err != nil {
+		log.Fatalf("Failed to initialize storage service: %v", err)
+	}
+
+	transcoderService, err := services.NewTranscoderService(cfg.GoogleProjectID, cfg.TranscoderLocation, cfg.GoogleCredentialsPath)
+	if err != nil {
+		log.Fatalf("Failed to initialize transcoder service: %v", err)
+	}
+
+	// Start job poller in background (checks every 30 seconds)
+	poller := services.NewJobPollerService(transcodeRepo, videoRepo, transcoderService, storageService, 30*time.Second)
+	ctx := context.Background()
+	go poller.Start(ctx)
+	log.Println("Job poller started (checking every 30 seconds)")
 
 	// Setup router
 	router := api.SetupRouter(db, cfg)

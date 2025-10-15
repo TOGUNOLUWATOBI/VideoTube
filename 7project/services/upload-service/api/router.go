@@ -25,7 +25,7 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 	corsConfig := cors.DefaultConfig()
 	corsConfig.AllowOrigins = []string{"http://localhost:3000", "http://localhost:8080"}
 	corsConfig.AllowCredentials = true
-	corsConfig.AllowHeaders = []string{"Origin", "Content-Length", "Content-Type", "Authorization", "X-Webhook-Signature"}
+	corsConfig.AllowHeaders = []string{"Origin", "Content-Length", "Content-Type", "Authorization"}
 	corsConfig.AllowMethods = []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"}
 	r.Use(cors.New(corsConfig))
 
@@ -51,26 +51,21 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 		panic("Failed to initialize storage service: " + err.Error())
 	}
 
-	transcoderService, err := services.NewTranscoderService(cfg.GoogleProjectID, cfg.TranscoderLocation)
+	transcoderService, err := services.NewTranscoderService(cfg.GoogleProjectID, cfg.TranscoderLocation, cfg.GoogleCredentialsPath)
 	if err != nil {
 		panic("Failed to initialize transcoder service: " + err.Error())
 	}
 
 	uploadService := services.NewUploadService(videoRepo, transcodeRepo, storageService, transcoderService, cfg)
-	webhookService := services.NewWebhookService(transcodeRepo, videoRepo, storageService)
 
 	// Initialize controllers
 	uploadController := controllers.NewUploadController(uploadService)
-	webhookController := controllers.NewWebhookController(webhookService, cfg)
 
 	// API routes
 	api := r.Group("/api/v1/upload")
 
 	// Public routes
 	api.GET("/healthz", uploadController.HealthCheck)
-
-	// Webhook routes (no auth required, but signature verified)
-	api.POST("/webhook/transcoding", webhookController.HandleTranscodingWebhook)
 
 	// Protected routes (require authentication)
 	protected := api.Group("/")
@@ -79,6 +74,7 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 		// Video upload and management
 		protected.POST("/video", uploadController.UploadVideo)
 		protected.GET("/video/:id", uploadController.GetVideo)
+		protected.GET("/video/:id/stream-urls", uploadController.GetVideoStreamURLs)
 		protected.GET("/videos", uploadController.GetUserVideos)
 		protected.DELETE("/video/:id", uploadController.DeleteVideo)
 	}

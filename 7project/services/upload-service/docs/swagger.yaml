@@ -1,4 +1,3 @@
-basePath: /api/v1/upload
 definitions:
   models.TranscodeJob:
     properties:
@@ -298,6 +297,52 @@ paths:
       security:
       - BearerAuth: []
       summary: Get Video
+      tags:
+      - Upload
+  /api/v1/upload/video/{id}/stream-urls:
+    get:
+      description: Get fresh signed URLs for streaming all quality versions of a video
+      parameters:
+      - description: Video ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get Video Stream URLs
       tags:
       - Upload
   /api/v1/upload/videos:

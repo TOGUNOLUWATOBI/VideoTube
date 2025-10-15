@@ -4,10 +4,13 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"io/ioutil"
 	"path/filepath"
 	"time"
 
 	"cloud.google.com/go/storage"
+	"golang.org/x/oauth2/google"
+	"google.golang.org/api/option"
 	"upload/config"
 )
 
@@ -21,11 +24,13 @@ type StorageService interface {
 type storageService struct {
 	client     *storage.Client
 	bucketName string
+	credsPath  string
 }
 
 func NewStorageService(cfg *config.Config) (StorageService, error) {
 	ctx := context.Background()
-	client, err := storage.NewClient(ctx)
+	// Explicitly pass credentials file to ensure the client uses the intended service account
+	client, err := storage.NewClient(ctx, option.WithCredentialsFile(cfg.GoogleCredentialsPath))
 	if err != nil {
 		return nil, fmt.Errorf("failed to create storage client: %w", err)
 	}
@@ -33,6 +38,7 @@ func NewStorageService(cfg *config.Config) (StorageService, error) {
 	return &storageService{
 		client:     client,
 		bucketName: cfg.GoogleBucketName,
+		credsPath:  cfg.GoogleCredentialsPath,
 	}, nil
 }
 
@@ -51,7 +57,8 @@ func (s *storageService) UploadFile(ctx context.Context, filename string, conten
 
 	// Copy content to Google Cloud Storage
 	if _, err := io.Copy(writer, content); err != nil {
-		writer.Close()
+		// Attempt to close the writer; ignore close error but log if needed
+		_ = writer.Close()
 		return "", fmt.Errorf("failed to upload file: %w", err)
 	}
 
@@ -66,13 +73,27 @@ func (s *storageService) UploadFile(ctx context.Context, filename string, conten
 }
 
 func (s *storageService) GetSignedURL(ctx context.Context, objectName string, expiration time.Duration) (string, error) {
-	opts := &storage.SignedURLOptions{
-		Scheme:  storage.SigningSchemeV4,
-		Method:  "GET",
-		Expires: time.Now().Add(expiration),
+	// Read service account credentials
+	jsonKey, err := ioutil.ReadFile(s.credsPath)
+	if err != nil {
+		return "", fmt.Errorf("failed to read credentials file: %w", err)
 	}
 
-	url, err := s.client.Bucket(s.bucketName).SignedURL(objectName, opts)
+	// Parse the service account credentials
+	conf, err := google.JWTConfigFromJSON(jsonKey)
+	if err != nil {
+		return "", fmt.Errorf("failed to parse credentials: %w", err)
+	}
+
+	opts := &storage.SignedURLOptions{
+		Scheme:         storage.SigningSchemeV4,
+		Method:         "GET",
+		Expires:        time.Now().Add(expiration),
+		GoogleAccessID: conf.Email,
+		PrivateKey:     conf.PrivateKey,
+	}
+
+	url, err := storage.SignedURL(s.bucketName, objectName, opts)
 	if err != nil {
 		return "", fmt.Errorf("failed to generate signed URL: %w", err)
 	}

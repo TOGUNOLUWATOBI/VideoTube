@@ -10,6 +10,7 @@ type TranscodeJobRepository interface {
 	GetByID(id string) (*models.TranscodeJob, error)
 	GetByVideoID(videoID string) (*models.TranscodeJob, error)
 	GetByGoogleJobID(googleJobID string) (*models.TranscodeJob, error)
+	GetByGoogleJobName(googleJobName string) (*models.TranscodeJob, error)
 	Update(job *models.TranscodeJob) error
 	Delete(id string) error
 	GetPendingJobs() ([]*models.TranscodeJob, error)
@@ -48,6 +49,15 @@ func (r *transcodeJobRepository) GetByVideoID(videoID string) (*models.Transcode
 func (r *transcodeJobRepository) GetByGoogleJobID(googleJobID string) (*models.TranscodeJob, error) {
 	var job models.TranscodeJob
 	err := r.db.Where("google_job_id = ?", googleJobID).First(&job).Error
+	if err != nil {
+		return nil, err
+	}
+	return &job, nil
+}
+
+func (r *transcodeJobRepository) GetByGoogleJobName(googleJobName string) (*models.TranscodeJob, error) {
+	var job models.TranscodeJob
+	err := r.db.Where("google_job_name = ?", googleJobName).First(&job).Error
 	if err != nil {
 		return nil, err
 	}

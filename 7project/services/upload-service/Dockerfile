@@ -16,6 +16,11 @@ RUN go mod download
 # Copy source code
 COPY . .
 
+# CRITICAL STEP: Generate the Swagger docs
+# This runs `swag init` inside the container's build environment
+RUN go install github.com/swaggo/swag/cmd/swag@latest
+RUN go generate ./...
+
 # Build the application
 RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o main .
 

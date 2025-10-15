@@ -260,6 +260,76 @@ func (uc *UploadController) HealthCheck(c *gin.Context) {
 	})
 }
 
+// @Summary Get Video Stream URLs
+// @Description Get fresh signed URLs for streaming all quality versions of a video
+// @Tags Upload
+// @Produce json
+// @Security BearerAuth
+// @Param id path string true "Video ID"
+// @Success 200 {object} map[string]interface{}
+// @Failure 400 {object} map[string]string
+// @Failure 401 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /api/v1/upload/video/{id}/stream-urls [get]
+func (uc *UploadController) GetVideoStreamURLs(c *gin.Context) {
+	videoID := c.Param("id")
+	if videoID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Video ID is required"})
+		return
+	}
+
+	// Get user ID from middleware
+	userID, exists := c.Get("user_id")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "User ID not found"})
+		return
+	}
+
+	userIDStr, ok := userID.(string)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid user ID"})
+		return
+	}
+
+	// Get video with transcode job
+	video, err := uc.uploadService.GetVideo(c.Request.Context(), videoID)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Video not found"})
+		return
+	}
+
+	// Verify ownership
+	if video.UserID != userIDStr {
+		c.JSON(http.StatusForbidden, gin.H{"error": "You don't have access to this video"})
+		return
+	}
+
+	// Check if video is ready
+	if video.Status != models.VideoStatusReady {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error":  "Video is not ready for streaming",
+			"status": video.Status,
+		})
+		return
+	}
+
+	// Get fresh signed URLs
+	urls, err := uc.uploadService.GetVideoStreamURLs(c.Request.Context(), videoID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to generate stream URLs"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"video_id":   videoID,
+		"title":      video.Title,
+		"status":     video.Status,
+		"urls":       urls,
+		"expires_in": "24 hours",
+	})
+}
+
 // Helper function to check if a string contains a substring
 func contains(s, substr string) bool {
 	return strings.Contains(s, substr)

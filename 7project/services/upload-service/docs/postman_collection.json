@@ -1,0 +1,68 @@
+{
+  "info": {
+    "name": "Upload Service - Manual Tests",
+    "description": "Scaffold Postman collection for manual testing of the Upload Service. Replace {{baseUrl}} and {{authToken}} before running.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8082" },
+    { "key": "authToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/health", "host": ["{{baseUrl}}"], "path": ["health"] }
+      }
+    },
+    {
+      "name": "Upload Video (multipart)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{authToken}}", "type": "text" }
+        ],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            { "key": "file", "type": "file", "src": "<path-to-file>" },
+            { "key": "title", "value": "Manual test video", "type": "text" },
+            { "key": "description", "value": "Uploaded via Postman manual test", "type": "text" }
+          ]
+        },
+        "url": { "raw": "{{baseUrl}}/v1/videos", "host": ["{{baseUrl}}"], "path": ["v1","videos"] }
+      }
+    },
+    {
+      "name": "List Videos",
+      "request": {
+        "method": "GET",
+        "header": [ { "key": "Authorization", "value": "Bearer {{authToken}}", "type": "text" } ],
+        "url": { "raw": "{{baseUrl}}/v1/videos", "host": ["{{baseUrl}}"], "path": ["v1","videos"] }
+      }
+    },
+    {
+      "name": "Get Video by ID",
+      "request": {
+        "method": "GET",
+        "header": [ { "key": "Authorization", "value": "Bearer {{authToken}}", "type": "text" } ],
+        "url": { "raw": "{{baseUrl}}/v1/videos/:id", "host": ["{{baseUrl}}"], "path": ["v1","videos",":id"], "variable": [ { "key": "id", "value": "<VIDEO_ID>" } ] }
+      }
+    },
+    {
+      "name": "Simulate Transcoder Webhook",
+      "request": {
+        "method": "POST",
+        "header": [ { "key": "Content-Type", "value": "application/json" } ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"googleJobId\": \"job-1\",\n  \"status\": \"SUCCEEDED\",\n  \"outputUrls\": { \"HD1080\": \"gs://bucket/video_1080p.mp4\", \"SD480\": \"gs://bucket/video_480p.mp4\" },\n  \"videoId\": \"<VIDEO_ID>\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/v1/webhooks/transcoder", "host": ["{{baseUrl}}"], "path": ["v1","webhooks","transcoder"] }
+      }
+    }
+  ]
+}
+

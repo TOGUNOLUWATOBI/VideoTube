@@ -1,0 +1,37 @@
+services:
+  db:
+    image: postgres:15
+    restart: always
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: pass
+      POSTGRES_DB: db
+    ports:
+      - "5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      PORT: 8081
+      DATABASE_URL: postgres://user:pass@db:5432/db?sslmode=disable
+      JWT_SECRET: supersecretkey
+      GOOGLE_CLIENT_ID: dummy-google-client-id
+      GOOGLE_CLIENT_SECRET: dummy-google-client-secret
+      GOOGLE_REDIRECT_URL: http://localhost:8081/api/v1/auth/google/callback
+      MICROSOFT_CLIENT_ID: dummy-microsoft-client-id
+      MICROSOFT_CLIENT_SECRET: dummy-microsoft-client-secret
+      MICROSOFT_REDIRECT_URL: http://localhost:8081/api/v1/auth/microsoft/callback
+
+      SENDGRID_API_KEY: ""
+      SENDGRID_FROM: "no-reply@yourapp.com"
+    ports:
+      - "8081:8081"
+    depends_on:
+      - db
+
+volumes:
+  db_data:

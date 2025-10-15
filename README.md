@@ -8,9 +8,9 @@ Group 20 - DAT515 2025
 - Kedirdin Keyser
 
 ## Structure
-- `6design/` - Design Documentation
+- `6design/` - Design documentation drafts and assets
 - `7project/` - Project implementation and Documentation
-- `Meetings/` - Minutes of Weekly meetings
+- `meetings/` - Minutes of Weekly meetings
 
 ## 7project Structure
 - `services/` - Microservices (auth, upload, video, comment)

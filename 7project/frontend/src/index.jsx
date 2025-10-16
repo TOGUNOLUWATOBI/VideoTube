@@ -33,7 +33,7 @@ export default function Index() {
                   <div className="navigation">
                     <div className="items">
                     <button onClick={goToConnection} className="button">
-                    <div className="text-wrapper">Connexion</div>
+                    <div className="text-wrapper">Login</div>
                     </button>
                     <button onClick={goToUpload} className="button_upload">
                     <div className="text-wrapper">Upload</div>

@@ -59,7 +59,7 @@ export default function VideoPlayerPage() {
           <p>No video available.</p>
         ) : (
           <div className="video-container">
-            {/*list of videos*/}
+            {/*list of videos*/} 
             <div className="video-list">
               {videos.map((video) => (
                 <div

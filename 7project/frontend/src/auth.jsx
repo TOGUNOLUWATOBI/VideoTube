@@ -59,7 +59,7 @@ export default function Auth() {
           required
         />
         <button type="submit" className="text-wrapper-3" disabled={isLoading}>
-          {isLoading ? "Connexion..." : "Connexion"}
+          {isLoading ? "Login..." : "Login"}
         </button>
       </form>
       {error && <p className="error-message">{error}</p>}

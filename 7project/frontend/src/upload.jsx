@@ -61,7 +61,7 @@ export default function Upload() {
     try {
       setUploadStatus("Upload...");
       const token = localStorage.getItem("token");
-      const response = await fetch("http://localhost:8081/api/v1/upload", {
+      const response = await fetch("http://localhost:8080/api/v1/upload/video", {
         method: "POST",
         body: formData,
         headers: {

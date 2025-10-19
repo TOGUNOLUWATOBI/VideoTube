@@ -1,9 +1,12 @@
 import React, { useState, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import "./style.css";
 
 export default function Upload() {
+  const navigate = useNavigate();
   const [isDragging, setIsDragging] = useState(false);
   const [file, setFile] = useState(null);
+  const [title, setTitle] = useState("");
   const [uploadStatus, setUploadStatus] = useState("");
 
 
@@ -55,13 +58,26 @@ export default function Upload() {
       return;
     }
 
+    if (!title.trim()) {
+      setUploadStatus("Please enter a video title.");
+      return;
+    }
+
     const formData = new FormData();
-    formData.append("video", file);
+    formData.append("file", file);
+    formData.append("title", title);
 
     try {
       setUploadStatus("Upload...");
       const token = localStorage.getItem("token");
-      const response = await fetch("http://localhost:8080/api/v1/upload/video", {
+
+      if (!token) {
+        setUploadStatus("Please login first.");
+        navigate('/Auth');
+        return;
+      }
+
+      const response = await fetch("http://localhost:8082/api/v1/upload/video", {
         method: "POST",
         body: formData,
         headers: {
@@ -74,11 +90,13 @@ export default function Upload() {
       }
 
       const data = await response.json();
-      setUploadStatus(`Upload succeeded ! Video ID : ${data.videoId}`);
+      setUploadStatus(`Upload succeeded! Video ID: ${data.video_id}`);
+      setFile(null);
+      setTitle("");
     } catch (error) {
-      setUploadStatus(`Error : ${error.message}`);
+      setUploadStatus(`Error: ${error.message}`);
     }
-  }, [file]);
+  }, [file, title, navigate]);
 
   return (
     <div className="upload">
@@ -97,6 +115,23 @@ export default function Upload() {
         <div className="text-wrapper-3">Group20-project</div>
       </div>
 
+      {/* Title input */}
+      <div style={{ position: "absolute", left: "50%", transform: "translateX(-50%)", top: "200px", width: "600px" }}>
+        <input
+          type="text"
+          placeholder="Enter video title"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          style={{
+            width: "100%",
+            padding: "12px",
+            fontSize: "18px",
+            borderRadius: "8px",
+            border: "2px solid #000000",
+          }}
+        />
+      </div>
+
       {/* Drop zone */}
       <div
         className={`rectangle ${isDragging ? "dragging" : ""}`}
@@ -105,7 +140,7 @@ export default function Upload() {
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         onClick={() => document.getElementById("file-input").click()}
-        style={{ cursor: "pointer", display: "flex", justifyContent: "center", alignItems: "center" }}
+        style={{ cursor: "pointer", display: "flex", justifyContent: "center", alignItems: "center", top: "270px" }}
       >
         <input
           type="file"

@@ -1,13 +1,9 @@
 # Project Report
 
-> **Instructions**:
-> This template provides the structure for your project report.
-> Replace the placeholder text with your actual content.
-> Remove instructions that are not relevant for your project, but leave the headings along with a (NA) label.
 
 ## Project Overview
 
-**Project Name**: [Your project name]
+**Project Name**: Video Streaming
 
 **Group Members**:
 
@@ -16,13 +12,14 @@
 - 292667, Kedirdin Keyser, kedikeys
 
 **Brief Description**:
-Our application is a cloud based video streaming platform that allows users to upload, process, and stream videos seamlessly from anywhere. It automatically handles video transcoding, storage, and delivery through a CDN ensuring fast and reliable playback. The platform also enables community interaction through comments, likes, and user profiles creating an engaging viewing experience.
+Nowadays its common to spent most of our free time to watch videos online. We get used to the confort of video streaming services like youtube, netflix, twitch... But there is some flow in theses services : too many adds, most of the content is driven by the money more thant the passion. We want to build a video streaming services where people can share their passion and have a greater community experience than in usual website. We went to provide the flexibility of discord channel directly in the comment section of videos. Users can share their thoughts and interact with each other in real time.
+
+Our objective is to get a cloud based video streaming platform that allows users to upload, process, and stream videos seamlessly from anywhere. It automatically handles video transcoding, storage, and delivery through a CDN ensuring fast and reliable playback. The platform also enables community interaction through comments, likes, and user profiles creating an engaging viewing experience. We can get a idea of our project with following section that provide a architecture overview of the project.
 
 ## Architecture Overview
 
 ### High-Level Architecture
 
-[Describe the overall system architecture. Consider including a diagram using mermaid or linking to an image]
 
 ```mermaid
 flowchart LR
@@ -35,7 +32,7 @@ flowchart LR
     Database --> Backend[Backend]
     CDN -->|Stream| Client
 ```
-
+This is a simplified version of our architecture.
 ### Components
 
  - web UI: user interface => comments, search, upload, video playback;
@@ -231,7 +228,7 @@ cd Group-20
 
 | Task/Component                                                      | Assigned To | Status        | Time Spent | Difficulty | Notes       |
 | ------------------------------------------------------------------- | ----------- | ------------- | ---------- | ---------- | ----------- |
-| Project Setup & Repository                                          | [Name]      | ✅ Complete    | [X hours]  | Medium     | [Any notes] |
+| Project Setup & Repository                                          | All members      | ✅ Complete    | [8 hours]  | Medium     | [Any notes] |
 | [Design Document](https://github.com/dat515-2025/group-name)         | [Name]      | ✅ Complete    | [X hours]  | Easy       | [Any notes] |
 | [Backend API Development](https://github.com/dat515-2025/group-name) | [Name]      | ✅ Complete    | [X hours]  | Hard       | [Any notes] |
 | [Database Setup & Models](https://github.com/dat515-2025/group-name) | [Name]      | ✅ Complete    | [X hours]  | Medium     | [Any notes] |
@@ -286,11 +283,11 @@ cd Group-20
 
 ### What We Learned
 
-[Reflect on the key technical and collaboration skills learned during this project]
+We learned a lot on how to implement services to use for our project.
 
 ### Challenges Faced
 
-[Describe the main challenges and how you overcame them]
+
 
 ### If We Did This Again
 
@@ -313,4 +310,4 @@ cd Group-20
 ---
 
 **Report Completion Date**: [Date]
-**Last Updated**: [Date]
+**Last Updated**: 21/10/2025

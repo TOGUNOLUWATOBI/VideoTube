@@ -3,6 +3,7 @@ module auth
 go 1.24.0
 
 require (
+	cloud.google.com/go/secretmanager v1.11.5
 	github.com/gin-contrib/cors v1.7.0
 	github.com/gin-contrib/secure v1.1.0
 	github.com/gin-gonic/gin v1.11.0

@@ -3,6 +3,7 @@ module upload
 go 1.24.0
 
 require (
+	cloud.google.com/go/secretmanager v1.11.5
 	cloud.google.com/go/storage v1.40.0
 	cloud.google.com/go/video v1.20.4
 	github.com/gin-contrib/cors v1.7.0

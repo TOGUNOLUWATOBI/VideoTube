@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
-import ReactPlayer from "react-player";
 import { useNavigate } from "react-router-dom";
 import { authUtils } from "./utils/auth";
+import { API_ENDPOINTS } from "./config/api";
 import "./style.css";
 
 export default function VideoPlayerPage() {
@@ -24,7 +24,7 @@ export default function VideoPlayerPage() {
         }
 
         const response = await authUtils.authenticatedFetch(
-          "http://localhost:8082/api/v1/upload/videos",
+          API_ENDPOINTS.UPLOAD.VIDEOS,
           { method: "GET" }
         );
 
@@ -53,6 +53,7 @@ export default function VideoPlayerPage() {
   const handleVideoSelect = async (video) => {
     setSelectedVideo(video);
     setVideoUrls(null);
+    setError(null);
 
     if (video.status !== "ready") {
       setError(`Video is ${video.status}. Please wait for transcoding to complete.`);
@@ -61,7 +62,7 @@ export default function VideoPlayerPage() {
 
     try {
       const response = await authUtils.authenticatedFetch(
-        `http://localhost:8082/api/v1/upload/video/${video.id}/stream-urls`,
+        API_ENDPOINTS.UPLOAD.STREAM_URLS(video.id),
         { method: "GET" }
       );
 
@@ -70,6 +71,7 @@ export default function VideoPlayerPage() {
       }
 
       const data = await response.json();
+      console.log('Received video URLs:', data.urls); // Debug log
       setVideoUrls(data.urls);
       setError(null);
     } catch (err) {
@@ -149,20 +151,30 @@ export default function VideoPlayerPage() {
                 </div>
 
                 <div className="video-player-wrapper">
-                  <ReactPlayer
-                    url={videoUrls[selectedQuality]}
-                    controls={true}
-                    width="100%"
-                    height="auto"
-                    playing={false}
-                    config={{
-                      file: {
-                        attributes: {
-                          controlsList: 'nodownload'
-                        }
-                      }
+                  {/* Use native HTML5 video player instead of ReactPlayer for better compatibility with signed URLs */}
+                  <video
+                    key={videoUrls[selectedQuality]}
+                    controls
+                    controlsList="nodownload"
+                    style={{ width: '100%', maxHeight: '600px' }}
+                    onError={(e) => {
+                      console.error('Video playback error:', e);
+                      setError('Failed to load video. The signed URL might have expired.');
                     }}
-                  />
+                  >
+                    <source src={videoUrls[selectedQuality]} type="video/mp4" />
+                    Your browser does not support the video tag.
+                  </video>
+                  {/* Debug info */}
+                  <div style={{ marginTop: '10px', fontSize: '12px', color: '#666' }}>
+                    <details>
+                      <summary>Debug Info (Click to expand)</summary>
+                      <div style={{ wordBreak: 'break-all', marginTop: '5px' }}>
+                        <strong>Current URL:</strong><br />
+                        {videoUrls[selectedQuality]}
+                      </div>
+                    </details>
+                  </div>
                 </div>
               </div>
             )}

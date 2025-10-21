@@ -5,7 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
-	"io/ioutil"
+	"io"
 	"net/http"
 
 	"auth/config"
@@ -66,10 +66,10 @@ func generateStateOauthCookie(w http.ResponseWriter) string {
 }
 
 // @Summary Google OAuth Login
-// @Description Redirects to Google OAuth login page
+// @Description Returns Google OAuth URL for frontend to use
 // @Tags OAuth
 // @Produce json
-// @Success 307 {string} string "Redirect"
+// @Success 200 {object} map[string]string
 // @Router /api/v1/auth/google/login [get]
 func (oc *OAuthController) GoogleLogin(c *gin.Context) {
 	if oc.config.GoogleClientID == "" || oc.config.GoogleClientSecret == "" || oc.config.GoogleRedirectURL == "" {
@@ -80,26 +80,44 @@ func (oc *OAuthController) GoogleLogin(c *gin.Context) {
 	googleOAuthConfig := getGoogleOAuthConfig(oc.config)
 	state := generateStateOauthCookie(c.Writer)
 	url := googleOAuthConfig.AuthCodeURL(state)
-	c.Redirect(http.StatusTemporaryRedirect, url)
+
+	// Return the URL as JSON instead of redirecting
+	c.JSON(http.StatusOK, gin.H{
+		"url":   url,
+		"state": state,
+	})
 }
 
 // @Summary Google OAuth Callback
-// @Description Handles Google OAuth callback and returns JWT
+// @Description Exchanges authorization code for JWT tokens
 // @Tags OAuth
+// @Accept json
 // @Produce json
+// @Param request body map[string]string true "Authorization code and state"
 // @Success 200 {object} services.LoginResult
 // @Failure 400 {object} map[string]string
 // @Failure 500 {object} map[string]string
-// @Router /api/v1/auth/google/callback [get]
+// @Router /api/v1/auth/google/callback [post]
 func (oc *OAuthController) GoogleCallback(c *gin.Context) {
+	var request struct {
+		Code  string `json:"code" binding:"required"`
+		State string `json:"state" binding:"required"`
+	}
+
+	if err := c.ShouldBindJSON(&request); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request body"})
+		return
+	}
+
+	// Verify state
 	state, err := c.Cookie(oauthStateCookieName)
-	if err != nil || c.Query("state") != state {
+	if err != nil || request.State != state {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid state parameter"})
 		return
 	}
 
 	googleOAuthConfig := getGoogleOAuthConfig(oc.config)
-	token, err := googleOAuthConfig.Exchange(context.Background(), c.Query("code"))
+	token, err := googleOAuthConfig.Exchange(context.Background(), request.Code)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to exchange token"})
 		return
@@ -112,7 +130,7 @@ func (oc *OAuthController) GoogleCallback(c *gin.Context) {
 	}
 	defer response.Body.Close()
 
-	content, err := ioutil.ReadAll(response.Body)
+	content, err := io.ReadAll(response.Body)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to read user info"})
 		return
@@ -131,19 +149,28 @@ func (oc *OAuthController) GoogleCallback(c *gin.Context) {
 
 	result, err := oc.oauthService.ProcessOAuthLogin("google", providerID, email, name, avatarURL)
 	if err != nil {
-		c.Redirect(http.StatusTemporaryRedirect, "http://localhost:5173/Auth?error=login_failed")
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to process OAuth login"})
 		return
 	}
 
-	// Redirect to frontend with token
-	c.Redirect(http.StatusTemporaryRedirect, "http://localhost:5173/Auth?token="+result.AccessToken)
+	// Return JWT tokens as JSON
+	c.JSON(http.StatusOK, gin.H{
+		"access_token":  result.AccessToken,
+		"refresh_token": result.RefreshToken,
+		"expires_at":    result.ExpiresAt,
+		"user": gin.H{
+			"id":       result.User.ID,
+			"username": result.User.Username,
+			"email":    result.User.Email,
+		},
+	})
 }
 
 // @Summary Microsoft OAuth Login
-// @Description Redirects to Microsoft OAuth login page
+// @Description Returns Microsoft OAuth URL for frontend to use
 // @Tags OAuth
 // @Produce json
-// @Success 307 {string} string "Redirect"
+// @Success 200 {object} map[string]string
 // @Router /api/v1/auth/microsoft/login [get]
 func (oc *OAuthController) MicrosoftLogin(c *gin.Context) {
 	if oc.config.MicrosoftClientID == "" || oc.config.MicrosoftClientSecret == "" || oc.config.MicrosoftRedirectURL == "" {
@@ -154,28 +181,46 @@ func (oc *OAuthController) MicrosoftLogin(c *gin.Context) {
 	microsoftOAuthConfig := getMicrosoftOAuthConfig(oc.config)
 	state := generateStateOauthCookie(c.Writer)
 	url := microsoftOAuthConfig.AuthCodeURL(state)
-	c.Redirect(http.StatusTemporaryRedirect, url)
+
+	// Return the URL as JSON instead of redirecting
+	c.JSON(http.StatusOK, gin.H{
+		"url":   url,
+		"state": state,
+	})
 }
 
 // @Summary Microsoft OAuth Callback
-// @Description Handles Microsoft OAuth callback and returns JWT
+// @Description Exchanges authorization code for JWT tokens
 // @Tags OAuth
+// @Accept json
 // @Produce json
+// @Param request body map[string]string true "Authorization code and state"
 // @Success 200 {object} services.LoginResult
 // @Failure 400 {object} map[string]string
 // @Failure 500 {object} map[string]string
-// @Router /api/v1/auth/microsoft/callback [get]
+// @Router /api/v1/auth/microsoft/callback [post]
 func (oc *OAuthController) MicrosoftCallback(c *gin.Context) {
+	var request struct {
+		Code  string `json:"code" binding:"required"`
+		State string `json:"state" binding:"required"`
+	}
+
+	if err := c.ShouldBindJSON(&request); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request body"})
+		return
+	}
+
+	// Verify state
 	state, err := c.Cookie(oauthStateCookieName)
-	if err != nil || c.Query("state") != state {
-		c.Redirect(http.StatusTemporaryRedirect, "http://localhost:5173/Auth?error=invalid_state")
+	if err != nil || request.State != state {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid state parameter"})
 		return
 	}
 
 	microsoftOAuthConfig := getMicrosoftOAuthConfig(oc.config)
-	token, err := microsoftOAuthConfig.Exchange(context.Background(), c.Query("code"))
+	token, err := microsoftOAuthConfig.Exchange(context.Background(), request.Code)
 	if err != nil {
-		c.Redirect(http.StatusTemporaryRedirect, "http://localhost:5173/Auth?error=token_exchange_failed")
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to exchange token"})
 		return
 	}
 
@@ -183,20 +228,20 @@ func (oc *OAuthController) MicrosoftCallback(c *gin.Context) {
 	client := microsoftOAuthConfig.Client(context.Background(), token)
 	response, err := client.Get("https://graph.microsoft.com/v1.0/me")
 	if err != nil {
-		c.Redirect(http.StatusTemporaryRedirect, "http://localhost:5173/Auth?error=userinfo_failed")
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get user info"})
 		return
 	}
 	defer response.Body.Close()
 
-	content, err := ioutil.ReadAll(response.Body)
+	content, err := io.ReadAll(response.Body)
 	if err != nil {
-		c.Redirect(http.StatusTemporaryRedirect, "http://localhost:5173/Auth?error=read_failed")
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to read user info"})
 		return
 	}
 
 	var userInfo map[string]interface{}
 	if err := json.Unmarshal(content, &userInfo); err != nil {
-		c.Redirect(http.StatusTemporaryRedirect, "http://localhost:5173/Auth?error=parse_failed")
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to parse user info"})
 		return
 	}
 
@@ -209,10 +254,19 @@ func (oc *OAuthController) MicrosoftCallback(c *gin.Context) {
 
 	result, err := oc.oauthService.ProcessOAuthLogin("microsoft", providerID, email, name, "")
 	if err != nil {
-		c.Redirect(http.StatusTemporaryRedirect, "http://localhost:5173/Auth?error=login_failed")
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to process OAuth login"})
 		return
 	}
 
-	// Redirect to frontend with token
-	c.Redirect(http.StatusTemporaryRedirect, "http://localhost:5173/Auth?token="+result.AccessToken)
+	// Return JWT tokens as JSON
+	c.JSON(http.StatusOK, gin.H{
+		"access_token":  result.AccessToken,
+		"refresh_token": result.RefreshToken,
+		"expires_at":    result.ExpiresAt,
+		"user": gin.H{
+			"id":       result.User.ID,
+			"username": result.User.Username,
+			"email":    result.User.Email,
+		},
+	})
 }

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { authUtils } from "./utils/auth";
+import { API_ENDPOINTS } from "./config/api";
 import "./style.css";
 
 export default function Auth() {
@@ -16,9 +17,10 @@ export default function Auth() {
     const token = searchParams.get('token');
     if (token) {
       authUtils.saveToken(token);
-      navigate('/');
+      // Force reload to refresh state
+      window.location.href = '/';
     }
-  }, [searchParams, navigate]);
+  }, [searchParams]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -26,7 +28,7 @@ export default function Auth() {
     setError(null);
 
     try {
-      const response = await fetch("http://localhost:8081/api/v1/auth/login", {
+      const response = await fetch(API_ENDPOINTS.AUTH.LOGIN, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -49,7 +51,8 @@ export default function Auth() {
         authUtils.saveUser(data.user);
       }
 
-      navigate('/');
+      // Force reload to refresh state
+      window.location.href = '/';
     } catch (err) {
       setError(err.message);
     } finally {
@@ -58,9 +61,102 @@ export default function Auth() {
   };
 
   // Handle OAuth login
-  const handleOAuthLogin = (provider) => {
-    // Redirect to backend OAuth endpoint
-    window.location.href = `http://localhost:8081/api/v1/auth/${provider}/login`;
+  const handleOAuthLogin = async (provider) => {
+    try {
+      // Step 1: Get OAuth URL from backend
+      const loginUrl = provider === 'google'
+        ? API_ENDPOINTS.AUTH.GOOGLE_LOGIN
+        : API_ENDPOINTS.AUTH.MICROSOFT_LOGIN;
+
+      const response = await fetch(loginUrl, {
+        method: 'GET',
+        credentials: 'include', // Important for cookies (state)
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to get OAuth URL');
+      }
+
+      const data = await response.json();
+      const { url } = data;
+
+      // Step 2: Open OAuth provider in popup or redirect
+      const width = 500;
+      const height = 600;
+      const left = window.screenX + (window.outerWidth - width) / 2;
+      const top = window.screenY + (window.outerHeight - height) / 2;
+
+      const popup = window.open(
+        url,
+        'OAuth Login',
+        `width=${width},height=${height},left=${left},top=${top}`
+      );
+
+      // Step 3: Listen for the callback
+      const handleOAuthCallback = async (event) => {
+        // Verify the origin for security
+        if (event.origin !== window.location.origin) {
+          return;
+        }
+
+        if (event.data.type === 'oauth-callback') {
+          const { code, state: returnedState } = event.data;
+
+          // Close the popup
+          if (popup) {
+            popup.close();
+          }
+
+          // Step 4: Send code to backend to exchange for tokens
+          try {
+            const callbackUrl = provider === 'google'
+              ? API_ENDPOINTS.AUTH.GOOGLE_CALLBACK
+              : API_ENDPOINTS.AUTH.MICROSOFT_CALLBACK;
+
+            const callbackResponse = await fetch(callbackUrl, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                },
+                credentials: 'include', // Include cookies for state verification
+                body: JSON.stringify({ code, state: returnedState }),
+              }
+            );
+
+            if (!callbackResponse.ok) {
+              const errorData = await callbackResponse.json();
+              throw new Error(errorData.error || 'OAuth callback failed');
+            }
+
+            const tokenData = await callbackResponse.json();
+
+            // Save token and user info
+            authUtils.saveToken(tokenData.access_token);
+            if (tokenData.user) {
+              authUtils.saveUser(tokenData.user);
+            }
+
+            // Force reload to refresh state in parent component
+            window.location.href = '/';
+          } catch (err) {
+            setError(err.message);
+          } finally {
+            // Remove event listener
+            window.removeEventListener('message', handleOAuthCallback);
+          }
+        }
+      };
+
+      window.addEventListener('message', handleOAuthCallback);
+
+      // Fallback: Check if popup was blocked
+      if (!popup || popup.closed) {
+        setError('Popup was blocked. Please allow popups for this site.');
+        window.removeEventListener('message', handleOAuthCallback);
+      }
+    } catch (err) {
+      setError(err.message);
+    }
   };
 
   return (

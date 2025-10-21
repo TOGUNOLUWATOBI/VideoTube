@@ -1,7 +1,7 @@
 // Auth utility functions for managing JWT tokens and authentication
 
-const TOKEN_KEY = 'token';
-const USER_KEY = 'user';
+const TOKEN_KEY = 'auth_token';
+const USER_KEY = 'user_info';
 
 export const authUtils = {
   // Save JWT token to localStorage
@@ -22,7 +22,14 @@ export const authUtils = {
 
   // Check if user is authenticated
   isAuthenticated: () => {
-    return !!localStorage.getItem(TOKEN_KEY);
+    const token = localStorage.getItem(TOKEN_KEY);
+    return !!token;
+  },
+
+  // Get authorization header for API requests
+  getAuthHeader: () => {
+    const token = localStorage.getItem(TOKEN_KEY);
+    return token ? { Authorization: `Bearer ${token}` } : {};
   },
 
   // Save user info
@@ -36,19 +43,25 @@ export const authUtils = {
     return user ? JSON.parse(user) : null;
   },
 
-  // Get authorization header for API requests
-  getAuthHeader: () => {
-    const token = authUtils.getToken();
-    return token ? { Authorization: `Bearer ${token}` } : {};
-  },
-
   // Make authenticated API request
   authenticatedFetch: async (url, options = {}) => {
-    const headers = {
+    const token = authUtils.getToken();
+
+    const defaultHeaders = {
       'Content-Type': 'application/json',
       ...authUtils.getAuthHeader(),
-      ...options.headers,
     };
+
+    // If options has headers, merge them
+    const headers = {
+      ...defaultHeaders,
+      ...(options.headers || {}),
+    };
+
+    // Don't set Content-Type for FormData
+    if (options.body instanceof FormData) {
+      delete headers['Content-Type'];
+    }
 
     return fetch(url, {
       ...options,
@@ -56,4 +69,3 @@ export const authUtils = {
     });
   },
 };
-

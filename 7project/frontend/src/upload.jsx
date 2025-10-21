@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
+import { authUtils } from "./utils/auth";
 import "./style.css";
 
 export default function Upload() {
@@ -8,7 +9,6 @@ export default function Upload() {
   const [file, setFile] = useState(null);
   const [title, setTitle] = useState("");
   const [uploadStatus, setUploadStatus] = useState("");
-
 
   const preventDefault = (e) => {
     e.preventDefault();
@@ -51,7 +51,7 @@ export default function Upload() {
     }
   }, []);
 
-  // send file to backend file  
+  // send file to backend file
   const handleUpload = useCallback(async () => {
     if (!file) {
       setUploadStatus("No file selected.");
@@ -63,29 +63,34 @@ export default function Upload() {
       return;
     }
 
+    // Check if user is authenticated
+    if (!authUtils.isAuthenticated()) {
+      setUploadStatus("Please login first.");
+      navigate('/Auth');
+      return;
+    }
+
     const formData = new FormData();
     formData.append("file", file);
     formData.append("title", title);
 
     try {
       setUploadStatus("Upload...");
-      const token = localStorage.getItem("token");
-
-      if (!token) {
-        setUploadStatus("Please login first.");
-        navigate('/Auth');
-        return;
-      }
 
       const response = await fetch("http://localhost:8082/api/v1/upload/video", {
         method: "POST",
         body: formData,
         headers: {
-          Authorization: `Bearer ${token}`,
+          ...authUtils.getAuthHeader(),
         },
       });
 
       if (!response.ok) {
+        if (response.status === 401) {
+          authUtils.removeToken();
+          navigate('/Auth');
+          return;
+        }
         throw new Error("Upload failed");
       }
 
@@ -101,96 +106,76 @@ export default function Upload() {
   return (
     <div className="upload">
       <div className="navigation">
-        <div className="text-wrapper">VIDEOTUBE</div>
-      </div>
-      <div className="section">
-        <div className="buttons">
-          <button className="button">
-            <div className="div">about us</div>
-          </button>
-          <button className="div-wrapper">
-            <div className="text-wrapper-2">Informations</div>
-          </button>
-        </div>
-        <div className="text-wrapper-3">Group20-project</div>
-      </div>
-
-      {/* Title input */}
-      <div style={{ position: "absolute", left: "50%", transform: "translateX(-50%)", top: "200px", width: "600px" }}>
-        <input
-          type="text"
-          placeholder="Enter video title"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          style={{
-            width: "100%",
-            padding: "12px",
-            fontSize: "18px",
-            borderRadius: "8px",
-            border: "2px solid #000000",
-          }}
-        />
-      </div>
-
-      {/* Drop zone */}
-      <div
-        className={`rectangle ${isDragging ? "dragging" : ""}`}
-        onDragEnter={handleDragEnter}
-        onDragOver={handleDragEnter}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-        onClick={() => document.getElementById("file-input").click()}
-        style={{ cursor: "pointer", display: "flex", justifyContent: "center", alignItems: "center", top: "270px" }}
-      >
-        <input
-          type="file"
-          id="file-input"
-          accept="video/mp4"
-          onChange={handleFileChange}
-          style={{ display: "none" }}
-        />
-        <div style={{ fontSize: "40px", color: "#000000", textAlign: "center" }}>
-          {isDragging ? "Lâchez le fichier ici" : "Drop a file"}
+        <div className="nav-container">
+          <div className="text-wrapper">VIDEOTUBE</div>
+          <div className="items">
+            <button onClick={() => navigate('/')} className="button">
+              <div className="text-wrapper">Home</div>
+            </button>
+            <button onClick={() => navigate('/Video')} className="button">
+              <div className="text-wrapper">Videos</div>
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Upload button */}
-      {file && (
-        <button
-          onClick={handleUpload}
-          style={{
-            position: "absolute",
-            left: "50%",
-            transform: "translateX(-50%)",
-            top: "700px",
-            backgroundColor: "#000000",
-            color: "#ffffff",
-            border: "none",
-            borderRadius: "8px",
-            padding: "12px 24px",
-            fontSize: "24px",
-            cursor: "pointer",
-          }}
-        >
-          Upload
-        </button>
-      )}
+      <div className="upload-container">
+        <h1 className="page-title">Upload Your Video</h1>
+        <p className="page-subtitle">Share your content with the world in HD quality</p>
 
-      {/* Upload status */}
-      {uploadStatus && (
-        <div
-          style={{
-            position: "absolute",
-            left: "50%",
-            transform: "translateX(-50%)",
-            top: "760px",
-            color: uploadStatus.includes("Erreur") ? "#d9534f" : "#000000",
-            fontSize: "20px",
-          }}
-        >
-          {uploadStatus}
+        <div className="upload-card">
+          {/* Title input */}
+          <div className="title-input-container">
+            <label>Video Title</label>
+            <input
+              type="text"
+              placeholder="Give your video an awesome title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </div>
+
+          {/* Drop zone */}
+          <div
+            className={`rectangle ${isDragging ? "dragging" : ""}`}
+            onDragEnter={handleDragEnter}
+            onDragOver={handleDragEnter}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            onClick={() => document.getElementById("file-input").click()}
+          >
+            <input
+              type="file"
+              id="file-input"
+              accept="video/mp4,video/quicktime,video/x-msvideo"
+              onChange={handleFileChange}
+              style={{ display: "none" }}
+            />
+            <div className="upload-icon">📁</div>
+            <div className="upload-text">
+              {file ? `Selected: ${file.name}` : "Drop your video here"}
+            </div>
+            <div className="upload-subtext">
+              {isDragging ? "Release to upload" : "or click to browse files"}
+            </div>
+          </div>
+
+          {/* Upload button */}
+          {file && (
+            <button onClick={handleUpload} className="upload-button">
+              Upload Video
+            </button>
+          )}
+
+          {/* Upload status */}
+          {uploadStatus && (
+            <div className={`upload-status ${uploadStatus.includes("Error") || uploadStatus.includes("failed") ? "error" : uploadStatus.includes("succeeded") ? "success" : ""}`}>
+              {uploadStatus}
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }
+

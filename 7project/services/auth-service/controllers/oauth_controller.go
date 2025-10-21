@@ -131,11 +131,12 @@ func (oc *OAuthController) GoogleCallback(c *gin.Context) {
 
 	result, err := oc.oauthService.ProcessOAuthLogin("google", providerID, email, name, avatarURL)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.Redirect(http.StatusTemporaryRedirect, "http://localhost:5173/Auth?error=login_failed")
 		return
 	}
 
-	c.JSON(http.StatusOK, result)
+	// Redirect to frontend with token
+	c.Redirect(http.StatusTemporaryRedirect, "http://localhost:5173/Auth?token="+result.AccessToken)
 }
 
 // @Summary Microsoft OAuth Login
@@ -167,14 +168,14 @@ func (oc *OAuthController) MicrosoftLogin(c *gin.Context) {
 func (oc *OAuthController) MicrosoftCallback(c *gin.Context) {
 	state, err := c.Cookie(oauthStateCookieName)
 	if err != nil || c.Query("state") != state {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid state parameter"})
+		c.Redirect(http.StatusTemporaryRedirect, "http://localhost:5173/Auth?error=invalid_state")
 		return
 	}
 
 	microsoftOAuthConfig := getMicrosoftOAuthConfig(oc.config)
 	token, err := microsoftOAuthConfig.Exchange(context.Background(), c.Query("code"))
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to exchange token"})
+		c.Redirect(http.StatusTemporaryRedirect, "http://localhost:5173/Auth?error=token_exchange_failed")
 		return
 	}
 
@@ -182,20 +183,20 @@ func (oc *OAuthController) MicrosoftCallback(c *gin.Context) {
 	client := microsoftOAuthConfig.Client(context.Background(), token)
 	response, err := client.Get("https://graph.microsoft.com/v1.0/me")
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get user info"})
+		c.Redirect(http.StatusTemporaryRedirect, "http://localhost:5173/Auth?error=userinfo_failed")
 		return
 	}
 	defer response.Body.Close()
 
 	content, err := ioutil.ReadAll(response.Body)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to read user info"})
+		c.Redirect(http.StatusTemporaryRedirect, "http://localhost:5173/Auth?error=read_failed")
 		return
 	}
 
 	var userInfo map[string]interface{}
 	if err := json.Unmarshal(content, &userInfo); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to parse user info"})
+		c.Redirect(http.StatusTemporaryRedirect, "http://localhost:5173/Auth?error=parse_failed")
 		return
 	}
 
@@ -206,20 +207,12 @@ func (oc *OAuthController) MicrosoftCallback(c *gin.Context) {
 	name, _ := userInfo["displayName"].(string)
 	providerID, _ := userInfo["id"].(string)
 
-	// Microsoft Graph doesn't provide avatar URL directly, you need to make another request
-	var avatarURL string
-	photoResponse, err := client.Get("https://graph.microsoft.com/v1.0/me/photo/$value")
-	if err == nil && photoResponse.StatusCode == 200 {
-		// If photo exists, you would typically upload it to your storage and get a URL
-		// For now, we'll leave it empty
-		photoResponse.Body.Close()
-	}
-
-	result, err := oc.oauthService.ProcessOAuthLogin("microsoft", providerID, email, name, avatarURL)
+	result, err := oc.oauthService.ProcessOAuthLogin("microsoft", providerID, email, name, "")
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.Redirect(http.StatusTemporaryRedirect, "http://localhost:5173/Auth?error=login_failed")
 		return
 	}
 
-	c.JSON(http.StatusOK, result)
+	// Redirect to frontend with token
+	c.Redirect(http.StatusTemporaryRedirect, "http://localhost:5173/Auth?token="+result.AccessToken)
 }

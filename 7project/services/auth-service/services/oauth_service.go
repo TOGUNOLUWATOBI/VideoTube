@@ -2,6 +2,8 @@ package services
 
 import (
 	"errors"
+	"fmt"
+	"strings"
 	"time"
 
 	"auth/auth"
@@ -58,10 +60,26 @@ func (s *oauthService) ProcessOAuthLogin(provider, providerID, email, name, avat
 			}
 			user = existingUser
 		} else {
-			// Create new user
+			// Create new user with unique username
+			// Generate username from email (before @) or use a unique identifier
+			username := name
+			if username == "" {
+				// If no name provided, use email prefix
+				emailParts := strings.Split(email, "@")
+				if len(emailParts) > 0 {
+					username = emailParts[0]
+				} else {
+					username = "user"
+				}
+			}
+
+			// Ensure username is unique by appending provider ID suffix
+			// This prevents duplicate username conflicts
+			uniqueUsername := fmt.Sprintf("%s_%s", username, providerID[:8])
+
 			user = &models.User{
 				ID:            uuid.New().String(),
-				Username:      name,
+				Username:      uniqueUsername,
 				Email:         email,
 				AvatarURL:     avatarURL,
 				Provider:      provider,

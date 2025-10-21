@@ -20,8 +20,6 @@ type Config struct {
 
 	// Transcoding Configuration
 	TranscoderLocation string
-	WebhookSecret      string
-	WebhookBaseURL     string
 
 	// File Upload Configuration
 	MaxFileSize    int64 // in bytes
@@ -76,16 +74,6 @@ func Load() (*Config, error) {
 		transcoderLocation = "us-central1"
 	}
 
-	webhookSecret := os.Getenv("WEBHOOK_SECRET")
-	if webhookSecret == "" {
-		return nil, errors.New("WEBHOOK_SECRET environment variable is not set")
-	}
-
-	webhookBaseURL := os.Getenv("WEBHOOK_BASE_URL")
-	if webhookBaseURL == "" {
-		webhookBaseURL = "http://localhost:8082"
-	}
-
 	// Default file upload settings
 	maxFileSize := int64(500 * 1024 * 1024) // 500MB default
 	allowedFormats := []string{".mp4", ".avi", ".mov", ".mkv", ".webm", ".flv"}
@@ -101,8 +89,6 @@ func Load() (*Config, error) {
 		GoogleCredentialsPath: googleCredentialsPath,
 		GoogleRegion:          googleRegion,
 		TranscoderLocation:    transcoderLocation,
-		WebhookSecret:         webhookSecret,
-		WebhookBaseURL:        webhookBaseURL,
 		MaxFileSize:           maxFileSize,
 		AllowedFormats:        allowedFormats,
 		UploadTimeout:         uploadTimeout,

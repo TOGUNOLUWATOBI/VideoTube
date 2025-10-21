@@ -29,25 +29,25 @@ func SetupRouter(db *gorm.DB, jwtSecret string) *gin.Engine {
 			JWTSecret:             "testsecret",
 			GoogleClientID:        "test-google-client-id",
 			GoogleClientSecret:    "test-google-client-secret",
-			GoogleRedirectURL:     "http://localhost:8081/api/v1/auth/google/callback",
+			GoogleRedirectURL:     "http://localhost:5173/oauth-callback",
 			MicrosoftClientID:     "test-microsoft-client-id",
 			MicrosoftClientSecret: "test-microsoft-client-secret",
-			MicrosoftRedirectURL:  "http://localhost:8081/api/v1/auth/microsoft/callback",
+			MicrosoftRedirectURL:  "http://localhost:5173/oauth-callback",
 			SMTPHost:              "localhost",
 			SMTPPort:              "587",
 			SMTPUsername:          "test@example.com",
 			SMTPPassword:          "testpassword",
 			SMTPFrom:              "test@example.com",
-			FrontendURL:           "http://localhost:3000",
+			FrontendURL:           "http://localhost:5173",
 		}
 	}
 
 	// CORS configuration
-	config := cors.DefaultConfig()
-	config.AllowOrigins = []string{"http://localhost:3000", "http://localhost:8081"}
-	config.AllowCredentials = true
-	config.AllowHeaders = []string{"Origin", "Content-Length", "Content-Type", "Authorization"}
-	r.Use(cors.New(config))
+	corsConfig := cors.DefaultConfig()
+	corsConfig.AllowOrigins = []string{"http://localhost:3000", "http://localhost:5173", "http://localhost:8080", "http://localhost:8081"}
+	corsConfig.AllowCredentials = true
+	corsConfig.AllowHeaders = []string{"Origin", "Content-Length", "Content-Type", "Authorization"}
+	r.Use(cors.New(corsConfig))
 
 	// Security middleware
 	secureConfig := secure.DefaultConfig()
@@ -94,9 +94,9 @@ func SetupRouter(db *gorm.DB, jwtSecret string) *gin.Engine {
 
 	// OAuth routes
 	authRoutes.GET("/google/login", oauthController.GoogleLogin)
-	authRoutes.GET("/google/callback", oauthController.GoogleCallback)
+	authRoutes.POST("/google/callback", oauthController.GoogleCallback)
 	authRoutes.GET("/microsoft/login", oauthController.MicrosoftLogin)
-	authRoutes.GET("/microsoft/callback", oauthController.MicrosoftCallback)
+	authRoutes.POST("/microsoft/callback", oauthController.MicrosoftCallback)
 
 	// Swagger documentation
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))

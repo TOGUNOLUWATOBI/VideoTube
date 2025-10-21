@@ -1,6 +1,7 @@
 import React, { useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { authUtils } from "./utils/auth";
+import { API_ENDPOINTS } from "./config/api";
 import "./style.css";
 
 export default function Upload() {
@@ -75,14 +76,11 @@ export default function Upload() {
     formData.append("title", title);
 
     try {
-      setUploadStatus("Upload...");
+      setUploadStatus("Uploading...");
 
-      const response = await fetch("http://localhost:8082/api/v1/upload/video", {
+      const response = await authUtils.authenticatedFetch(API_ENDPOINTS.UPLOAD.VIDEO, {
         method: "POST",
         body: formData,
-        headers: {
-          ...authUtils.getAuthHeader(),
-        },
       });
 
       if (!response.ok) {
@@ -91,7 +89,8 @@ export default function Upload() {
           navigate('/Auth');
           return;
         }
-        throw new Error("Upload failed");
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Upload failed");
       }
 
       const data = await response.json();
@@ -178,4 +177,3 @@ export default function Upload() {
     </div>
   );
 }
-

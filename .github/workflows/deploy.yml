@@ -1,0 +1,277 @@
+name: Deploy to GCP
+
+on:
+  push:
+    branches:
+      - main
+      - production
+  workflow_dispatch:  # Allow manual trigger
+
+env:
+  PROJECT_ID: dat-515-475115
+  REGION: us-central1
+  DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+
+jobs:
+  build-and-push:
+    name: Build and Push Docker Images
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Build and push Auth Service
+        uses: docker/build-push-action@v5
+        with:
+          context: ./7project/services/auth-service
+          file: ./7project/services/auth-service/Dockerfile
+          push: true
+          tags: |
+            ${{ secrets.DOCKER_USERNAME }}/videotube-auth:latest
+            ${{ secrets.DOCKER_USERNAME }}/videotube-auth:${{ github.sha }}
+          cache-from: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/videotube-auth:buildcache
+          cache-to: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/videotube-auth:buildcache,mode=max
+
+      - name: Build and push Upload Service
+        uses: docker/build-push-action@v5
+        with:
+          context: ./7project/services/upload-service
+          file: ./7project/services/upload-service/Dockerfile
+          push: true
+          tags: |
+            ${{ secrets.DOCKER_USERNAME }}/videotube-upload:latest
+            ${{ secrets.DOCKER_USERNAME }}/videotube-upload:${{ github.sha }}
+          cache-from: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/videotube-upload:buildcache
+          cache-to: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/videotube-upload:buildcache,mode=max
+
+  deploy-to-gcp:
+    name: Deploy to Google Cloud Platform
+    runs-on: ubuntu-latest
+    needs: build-and-push
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SERVICE_ACCOUNT_KEY }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: ${{ env.PROJECT_ID }}
+
+      - name: Configure Docker for GCP
+        run: |
+          gcloud auth configure-docker
+
+      - name: Deploy Auth Service to Cloud Run
+        run: |
+          gcloud run deploy auth-service \
+            --image docker.io/${{ secrets.DOCKER_USERNAME }}/videotube-auth:latest \
+            --platform managed \
+            --region ${{ env.REGION }} \
+            --allow-unauthenticated \
+            --add-cloudsql-instances ${{ env.PROJECT_ID }}:${{ env.REGION }}:auth-db \
+            --set-env-vars PORT=8080 \
+            --set-secrets DATABASE_URL=auth-database-url:latest \
+            --set-secrets JWT_SECRET=jwt-secret:latest \
+            --set-secrets GOOGLE_CLIENT_ID=google-client-id:latest \
+            --set-secrets GOOGLE_CLIENT_SECRET=google-client-secret:latest \
+            --set-secrets MICROSOFT_CLIENT_ID=microsoft-client-id:latest \
+            --set-secrets MICROSOFT_CLIENT_SECRET=microsoft-client-secret:latest \
+            --set-secrets SENDGRID_API_KEY=sendgrid-api-key:latest \
+            --set-env-vars SENDGRID_FROM=noreply@videotube.app \
+            --set-env-vars FRONTEND_URL=https://storage.googleapis.com/videotube-frontend-prod \
+            --memory 512Mi \
+            --cpu 1 \
+            --max-instances 10 \
+            --min-instances 0 \
+            --timeout 300 \
+            --quiet
+
+      - name: Get Auth Service URL
+        id: auth-url
+        run: |
+          AUTH_URL=$(gcloud run services describe auth-service \
+            --region=${{ env.REGION }} \
+            --format='value(status.url)')
+          echo "url=$AUTH_URL" >> $GITHUB_OUTPUT
+          echo "Auth Service URL: $AUTH_URL"
+
+      - name: Deploy Upload Service to Cloud Run
+        run: |
+          gcloud run deploy upload-service \
+            --image docker.io/${{ secrets.DOCKER_USERNAME }}/videotube-upload:latest \
+            --platform managed \
+            --region ${{ env.REGION }} \
+            --allow-unauthenticated \
+            --add-cloudsql-instances ${{ env.PROJECT_ID }}:${{ env.REGION }}:upload-db \
+            --set-env-vars PORT=8080 \
+            --set-env-vars AUTH_SERVICE_URL=${{ steps.auth-url.outputs.url }} \
+            --set-env-vars GOOGLE_PROJECT_ID=${{ env.PROJECT_ID }} \
+            --set-env-vars GOOGLE_BUCKET_NAME=dat510-group20-testbucket \
+            --set-env-vars GOOGLE_REGION=${{ env.REGION }} \
+            --set-env-vars TRANSCODER_LOCATION=${{ env.REGION }} \
+            --set-secrets DATABASE_URL=upload-database-url:latest \
+            --set-secrets JWT_SECRET=jwt-secret:latest \
+            --memory 1Gi \
+            --cpu 2 \
+            --max-instances 10 \
+            --min-instances 0 \
+            --timeout 900 \
+            --concurrency 80 \
+            --quiet
+
+      - name: Get Upload Service URL
+        id: upload-url
+        run: |
+          UPLOAD_URL=$(gcloud run services describe upload-service \
+            --region=${{ env.REGION }} \
+            --format='value(status.url)')
+          echo "url=$UPLOAD_URL" >> $GITHUB_OUTPUT
+          echo "Upload Service URL: $UPLOAD_URL"
+
+      - name: Configure CORS for Cloud Storage
+        run: |
+          cat > /tmp/cors-config.json << EOF
+          [
+            {
+              "origin": ["${{ steps.auth-url.outputs.url }}", "${{ steps.upload-url.outputs.url }}", "https://storage.googleapis.com", "https://*.run.app"],
+              "method": ["GET", "HEAD", "OPTIONS"],
+              "responseHeader": ["Content-Type", "Content-Length", "Content-Range", "Range", "Accept-Ranges"],
+              "maxAgeSeconds": 3600
+            }
+          ]
+          EOF
+          gcloud storage buckets update gs://dat510-group20-testbucket --cors-file=/tmp/cors-config.json
+
+      - name: Deployment Summary
+        run: |
+          echo "## 🚀 Deployment Successful!" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Service URLs:" >> $GITHUB_STEP_SUMMARY
+          echo "- **Auth Service**: ${{ steps.auth-url.outputs.url }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Upload Service**: ${{ steps.upload-url.outputs.url }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Next Steps:" >> $GITHUB_STEP_SUMMARY
+          echo "1. Update OAuth redirect URLs" >> $GITHUB_STEP_SUMMARY
+          echo "2. Update frontend API configuration" >> $GITHUB_STEP_SUMMARY
+          echo "3. Deploy frontend to Cloud Storage or CDN" >> $GITHUB_STEP_SUMMARY
+
+  deploy-frontend:
+    name: Deploy Frontend
+    runs-on: ubuntu-latest
+    needs: deploy-to-gcp
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/production'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: 7project/frontend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: 7project/frontend
+        run: npm ci
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SERVICE_ACCOUNT_KEY }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Get Service URLs
+        id: service-urls
+        run: |
+          AUTH_URL=$(gcloud run services describe auth-service --region=${{ env.REGION }} --format='value(status.url)')
+          UPLOAD_URL=$(gcloud run services describe upload-service --region=${{ env.REGION }} --format='value(status.url)')
+          echo "auth_url=$AUTH_URL" >> $GITHUB_OUTPUT
+          echo "upload_url=$UPLOAD_URL" >> $GITHUB_OUTPUT
+
+      - name: Update API Configuration
+        working-directory: 7project/frontend/src/config
+        run: |
+          cat > api.js << EOF
+          // API Configuration - Auto-generated by GitHub Actions
+          const API_CONFIG = {
+            AUTH_SERVICE_URL: '${{ steps.service-urls.outputs.auth_url }}',
+            UPLOAD_SERVICE_URL: '${{ steps.service-urls.outputs.upload_url }}',
+            VIDEO_SERVICE_URL: 'http://localhost:8083', // Update when video service is deployed
+          };
+
+          // API endpoints
+          export const API_ENDPOINTS = {
+            AUTH: {
+              LOGIN: \`\${API_CONFIG.AUTH_SERVICE_URL}/api/v1/auth/login\`,
+              SIGNUP: \`\${API_CONFIG.AUTH_SERVICE_URL}/api/v1/auth/signup\`,
+              PROFILE: \`\${API_CONFIG.AUTH_SERVICE_URL}/api/v1/auth/profile\`,
+              VERIFY_EMAIL: \`\${API_CONFIG.AUTH_SERVICE_URL}/api/v1/auth/verify-email\`,
+              FORGOT_PASSWORD: \`\${API_CONFIG.AUTH_SERVICE_URL}/api/v1/auth/forgot-password\`,
+              RESET_PASSWORD: \`\${API_CONFIG.AUTH_SERVICE_URL}/api/v1/auth/reset-password\`,
+              REFRESH: \`\${API_CONFIG.AUTH_SERVICE_URL}/api/v1/auth/refresh\`,
+              GOOGLE_LOGIN: \`\${API_CONFIG.AUTH_SERVICE_URL}/api/v1/auth/google/login\`,
+              GOOGLE_CALLBACK: \`\${API_CONFIG.AUTH_SERVICE_URL}/api/v1/auth/google/callback\`,
+              MICROSOFT_LOGIN: \`\${API_CONFIG.AUTH_SERVICE_URL}/api/v1/auth/microsoft/login\`,
+              MICROSOFT_CALLBACK: \`\${API_CONFIG.AUTH_SERVICE_URL}/api/v1/auth/microsoft/callback\`,
+            },
+            
+            UPLOAD: {
+              VIDEO: \`\${API_CONFIG.UPLOAD_SERVICE_URL}/api/v1/upload/video\`,
+              VIDEOS: \`\${API_CONFIG.UPLOAD_SERVICE_URL}/api/v1/upload/videos\`,
+              VIDEO_BY_ID: (id) => \`\${API_CONFIG.UPLOAD_SERVICE_URL}/api/v1/upload/video/\${id}\`,
+              STREAM_URLS: (id) => \`\${API_CONFIG.UPLOAD_SERVICE_URL}/api/v1/upload/video/\${id}/stream-urls\`,
+              DELETE_VIDEO: (id) => \`\${API_CONFIG.UPLOAD_SERVICE_URL}/api/v1/upload/video/\${id}\`,
+            },
+          };
+
+          export default API_CONFIG;
+          EOF
+
+      - name: Build Frontend
+        working-directory: 7project/frontend
+        run: npm run build
+
+      - name: Deploy to Cloud Storage
+        run: |
+          # Create bucket if it doesn't exist
+          gsutil mb -p ${{ env.PROJECT_ID }} -l ${{ env.REGION }} gs://videotube-frontend-prod 2>/dev/null || echo "Bucket already exists"
+          
+          # Upload files
+          gsutil -m rsync -r -d 7project/frontend/dist gs://videotube-frontend-prod
+          
+          # Make bucket publicly readable
+          gsutil iam ch allUsers:objectViewer gs://videotube-frontend-prod
+          
+          # Set up website configuration
+          gsutil web set -m index.html -e index.html gs://videotube-frontend-prod
+
+      - name: Frontend Deployment Summary
+        run: |
+          echo "## 🌐 Frontend Deployed!" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Frontend URL**: https://storage.googleapis.com/videotube-frontend-prod/index.html" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### API Endpoints:" >> $GITHUB_STEP_SUMMARY
+          echo "- Auth: ${{ steps.service-urls.outputs.auth_url }}" >> $GITHUB_STEP_SUMMARY
+          echo "- Upload: ${{ steps.service-urls.outputs.upload_url }}" >> $GITHUB_STEP_SUMMARY
+

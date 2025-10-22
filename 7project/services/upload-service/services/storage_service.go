@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"io/ioutil"
 	"path/filepath"
 	"time"
 
@@ -12,6 +11,7 @@ import (
 	"golang.org/x/oauth2/google"
 	"google.golang.org/api/option"
 	"upload/config"
+	"upload/secrets"
 )
 
 type StorageService interface {
@@ -24,13 +24,27 @@ type StorageService interface {
 type storageService struct {
 	client     *storage.Client
 	bucketName string
-	credsPath  string
+	credsJSON  []byte // Store credentials as bytes instead of file path
 }
 
 func NewStorageService(cfg *config.Config) (StorageService, error) {
 	ctx := context.Background()
-	// Explicitly pass credentials file to ensure the client uses the intended service account
-	client, err := storage.NewClient(ctx, option.WithCredentialsFile(cfg.GoogleCredentialsPath))
+
+	// Get credentials from Secret Manager or use default
+	credsJSON, err := secrets.GetServiceAccountCredentials("upload-service-account-key")
+	if err != nil {
+		return nil, fmt.Errorf("failed to get service account credentials: %w", err)
+	}
+
+	var client *storage.Client
+	if credsJSON != nil {
+		// Use credentials from Secret Manager
+		client, err = storage.NewClient(ctx, option.WithCredentialsJSON(credsJSON))
+	} else {
+		// Use default credentials (Application Default Credentials)
+		client, err = storage.NewClient(ctx)
+	}
+
 	if err != nil {
 		return nil, fmt.Errorf("failed to create storage client: %w", err)
 	}
@@ -38,7 +52,7 @@ func NewStorageService(cfg *config.Config) (StorageService, error) {
 	return &storageService{
 		client:     client,
 		bucketName: cfg.GoogleBucketName,
-		credsPath:  cfg.GoogleCredentialsPath,
+		credsJSON:  credsJSON,
 	}, nil
 }
 
@@ -73,29 +87,41 @@ func (s *storageService) UploadFile(ctx context.Context, filename string, conten
 }
 
 func (s *storageService) GetSignedURL(ctx context.Context, objectName string, expiration time.Duration) (string, error) {
-	// Read service account credentials
-	jsonKey, err := ioutil.ReadFile(s.credsPath)
-	if err != nil {
-		return "", fmt.Errorf("failed to read credentials file: %w", err)
+	// If we have credentials from Secret Manager, use them
+	if s.credsJSON != nil {
+		// Parse the service account credentials
+		conf, err := google.JWTConfigFromJSON(s.credsJSON)
+		if err != nil {
+			return "", fmt.Errorf("failed to parse credentials: %w", err)
+		}
+
+		opts := &storage.SignedURLOptions{
+			Scheme:         storage.SigningSchemeV4,
+			Method:         "GET",
+			Expires:        time.Now().Add(expiration),
+			GoogleAccessID: conf.Email,
+			PrivateKey:     conf.PrivateKey,
+		}
+
+		url, err := storage.SignedURL(s.bucketName, objectName, opts)
+		if err != nil {
+			return "", fmt.Errorf("failed to generate signed URL: %w", err)
+		}
+
+		return url, nil
 	}
 
-	// Parse the service account credentials
-	conf, err := google.JWTConfigFromJSON(jsonKey)
-	if err != nil {
-		return "", fmt.Errorf("failed to parse credentials: %w", err)
-	}
-
+	// Use default service account for signing (Cloud Run)
+	// This requires the service account to have Service Account Token Creator role
 	opts := &storage.SignedURLOptions{
-		Scheme:         storage.SigningSchemeV4,
-		Method:         "GET",
-		Expires:        time.Now().Add(expiration),
-		GoogleAccessID: conf.Email,
-		PrivateKey:     conf.PrivateKey,
+		Scheme:  storage.SigningSchemeV4,
+		Method:  "GET",
+		Expires: time.Now().Add(expiration),
 	}
 
-	url, err := storage.SignedURL(s.bucketName, objectName, opts)
+	url, err := s.client.Bucket(s.bucketName).SignedURL(objectName, opts)
 	if err != nil {
-		return "", fmt.Errorf("failed to generate signed URL: %w", err)
+		return "", fmt.Errorf("failed to generate signed URL with default credentials: %w", err)
 	}
 
 	return url, nil

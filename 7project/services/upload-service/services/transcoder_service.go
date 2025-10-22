@@ -10,6 +10,7 @@ import (
 	"cloud.google.com/go/video/transcoder/apiv1/transcoderpb"
 	"google.golang.org/api/option"
 	"upload/models"
+	"upload/secrets"
 )
 
 // TranscoderService interface for video transcoding operations
@@ -29,7 +30,22 @@ type transcoderService struct {
 // NewTranscoderService creates a new transcoder service
 func NewTranscoderService(projectID, location, credentialsPath string) (TranscoderService, error) {
 	ctx := context.Background()
-	client, err := transcoder.NewClient(ctx, option.WithCredentialsFile(credentialsPath))
+
+	// Get credentials from Secret Manager or use default
+	credsJSON, err := secrets.GetServiceAccountCredentials("upload-service-account-key")
+	if err != nil {
+		return nil, fmt.Errorf("failed to get service account credentials: %w", err)
+	}
+
+	var client *transcoder.Client
+	if credsJSON != nil {
+		// Use credentials from Secret Manager
+		client, err = transcoder.NewClient(ctx, option.WithCredentialsJSON(credsJSON))
+	} else {
+		// Use default credentials (Application Default Credentials)
+		client, err = transcoder.NewClient(ctx)
+	}
+
 	if err != nil {
 		return nil, fmt.Errorf("failed to create transcoder client: %w", err)
 	}

@@ -29,3 +29,10 @@ node_modules/
 
 # Logs
 *.log
+
+# GCP Service Account Keys and Secrets
+**/secrets/*.json
+**/*-key.json
+**/service-account*.json
+github-actions-key.json
+7project/github-actions-key.json

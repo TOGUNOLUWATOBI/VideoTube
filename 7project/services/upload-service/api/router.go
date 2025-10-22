@@ -51,7 +51,7 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 		panic("Failed to initialize storage service: " + err.Error())
 	}
 
-	transcoderService, err := services.NewTranscoderService(cfg.GoogleProjectID, cfg.TranscoderLocation, cfg.GoogleCredentialsPath)
+	transcoderService, err := services.NewTranscoderService(cfg.GoogleProjectID, cfg.TranscoderLocation, "")
 	if err != nil {
 		panic("Failed to initialize transcoder service: " + err.Error())
 	}

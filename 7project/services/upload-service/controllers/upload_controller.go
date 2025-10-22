@@ -321,13 +321,17 @@ func (uc *UploadController) GetVideoStreamURLs(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{
+	// Create response with proper URL encoding
+	// Use PureJSON to prevent HTML escaping of special characters in URLs
+	response := map[string]interface{}{
 		"video_id":   videoID,
 		"title":      video.Title,
 		"status":     video.Status,
 		"urls":       urls,
 		"expires_in": "24 hours",
-	})
+	}
+
+	c.PureJSON(http.StatusOK, response)
 }
 
 // Helper function to check if a string contains a substring

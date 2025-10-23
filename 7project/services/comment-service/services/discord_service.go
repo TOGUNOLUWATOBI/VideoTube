@@ -2,7 +2,10 @@ package services
 
 import (
 	"fmt"
+	"log"
 	"os"
+	"sync"
+	"time"
 
 	"github.com/bwmarrin/discordgo"
 	"github.com/joho/godotenv"
@@ -12,6 +15,17 @@ type DiscordService struct {
 	Session *discordgo.Session
 	GuildID string
 }
+type MessagePayload struct {
+	ID        string `json:"id"`
+	Author    string `json:"author"`
+	Content   string `json:"content"`
+	Timestamp string `json:"timestamp"`
+}
+
+var (
+	messageCache     []MessagePayload
+	messageCacheLock sync.RWMutex
+)
 
 func NewDiscordService() (*DiscordService, error) {
 	err := godotenv.Load()
@@ -24,6 +38,7 @@ func NewDiscordService() (*DiscordService, error) {
 	if err != nil {
 		return nil, fmt.Errorf("error creating discord session: %w", err)
 	}
+	dg.Identify.Intents = discordgo.IntentsGuildMessages | discordgo.IntentsMessageContent
 	err = dg.Open()
 	if err != nil {
 		return nil, fmt.Errorf("error opening session: %w", err)
@@ -61,4 +76,47 @@ func fetchMessages(s *discordgo.Session, channelID string) ([]*discordgo.Message
 	}
 
 	return msgs, nil
+}
+func (d *DiscordService) StartMessageFetcher(channelID string, interval time.Duration, limit int) {
+
+	d.fetchAndStore(channelID, limit)
+
+	ticker := time.NewTicker(interval)
+	go func() {
+		for range ticker.C {
+			d.fetchAndStore(channelID, limit)
+		}
+	}()
+}
+
+func (d *DiscordService) fetchAndStore(channelID string, limit int) {
+	msgs, err := fetchMessages(d.Session, channelID)
+	if err != nil {
+		log.Println("Erreur fetch messages:", err)
+		return
+	}
+
+	payloads := []MessagePayload{}
+	for i := len(msgs) - 1; i >= 0; i-- {
+		m := msgs[i]
+		if m.Author.Bot {
+			continue
+		}
+		payloads = append(payloads, MessagePayload{
+			ID:        m.ID,
+			Author:    m.Author.Username,
+			Content:   m.Content,
+			Timestamp: m.Timestamp.String(),
+		})
+	}
+
+	messageCacheLock.Lock()
+	messageCache = payloads
+	messageCacheLock.Unlock()
+}
+
+func GetLatestMessages() []MessagePayload {
+	messageCacheLock.RLock()
+	defer messageCacheLock.RUnlock()
+	return messageCache
 }

@@ -123,12 +123,14 @@ jobs:
           gcloud compute firewall-rules create allow-auth-service \
             --allow=tcp:8081 \
             --target-tags=http-server \
-            --description="Allow auth service traffic" 2>/dev/null || echo "Firewall rule already exists"
+            --description="Allow auth service traffic" \
+            --project=dat-515-475115 2>/dev/null || echo "Firewall rule already exists"
           
           gcloud compute firewall-rules create allow-upload-service \
             --allow=tcp:8082 \
             --target-tags=http-server \
-            --description="Allow upload service traffic" 2>/dev/null || echo "Firewall rule already exists"
+            --description="Allow upload service traffic" \
+            --project=dat-515-475115 2>/dev/null || echo "Firewall rule already exists"
           
           # Get external IP
           EXTERNAL_IP=$(gcloud compute instances describe $VM_NAME --zone=$ZONE --format='get(networkInterfaces[0].accessConfigs[0].natIP)')

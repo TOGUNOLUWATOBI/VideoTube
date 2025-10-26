@@ -147,19 +147,19 @@ jobs:
         run: |
           # Deploy services: login, pull latest images, restart containers
           gcloud compute ssh $VM_NAME --zone=$ZONE --command="
-            echo 'Logging into Docker Hub...' && \
-            docker login -u ${{ secrets.DOCKER_USERNAME }} -p ${{ secrets.DOCKER_PASSWORD }} && \
+            echo 'Logging into Docker Hub...'
+            echo '${{ secrets.DOCKER_PASSWORD }}' | sudo docker login -u ${{ secrets.DOCKER_USERNAME }} --password-stdin
             
-            echo 'Stopping old containers...' && \
-            docker stop videotube-auth videotube-upload 2>/dev/null || true && \
-            docker rm videotube-auth videotube-upload 2>/dev/null || true && \
+            echo 'Stopping old containers...'
+            sudo docker stop videotube-auth videotube-upload 2>/dev/null || true
+            sudo docker rm videotube-auth videotube-upload 2>/dev/null || true
             
-            echo 'Pulling latest images from Docker Hub...' && \
-            docker pull ${{ secrets.DOCKER_USERNAME }}/videotube-auth:latest && \
-            docker pull ${{ secrets.DOCKER_USERNAME }}/videotube-upload:latest && \
+            echo 'Pulling latest images from Docker Hub...'
+            sudo docker pull ${{ secrets.DOCKER_USERNAME }}/videotube-auth:latest
+            sudo docker pull ${{ secrets.DOCKER_USERNAME }}/videotube-upload:latest
             
-            echo 'Starting Auth Service...' && \
-            docker run -d \
+            echo 'Starting Auth Service...'
+            sudo docker run -d \
               --name videotube-auth \
               --restart always \
               -p 8081:8081 \
@@ -170,10 +170,10 @@ jobs:
               -e FRONTEND_URL=http://$EXTERNAL_IP:3000 \
               -e GOOGLE_REDIRECT_URL=http://$EXTERNAL_IP:8081/api/v1/auth/google/callback \
               -e MICROSOFT_REDIRECT_URL=http://$EXTERNAL_IP:8081/api/v1/auth/microsoft/callback \
-              ${{ secrets.DOCKER_USERNAME }}/videotube-auth:latest && \
+              ${{ secrets.DOCKER_USERNAME }}/videotube-auth:latest
             
-            echo 'Starting Upload Service...' && \
-            docker run -d \
+            echo 'Starting Upload Service...'
+            sudo docker run -d \
               --name videotube-upload \
               --restart always \
               -p 8082:8082 \
@@ -184,10 +184,10 @@ jobs:
               -e GOOGLE_REGION=${{ env.REGION }} \
               -e TRANSCODER_LOCATION=${{ env.REGION }} \
               -e AUTH_SERVICE_URL=http://$EXTERNAL_IP:8081 \
-              ${{ secrets.DOCKER_USERNAME }}/videotube-upload:latest && \
+              ${{ secrets.DOCKER_USERNAME }}/videotube-upload:latest
             
-            echo 'Deployment successful! Services are running.' && \
-            docker ps --filter name=videotube
+            echo 'Deployment successful! Services are running.'
+            sudo docker ps --filter name=videotube
           "
 
       - name: Wait for Services to Start

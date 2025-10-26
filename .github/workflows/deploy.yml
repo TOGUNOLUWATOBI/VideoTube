@@ -145,104 +145,50 @@ jobs:
           EXTERNAL_IP: ${{ steps.vm-setup.outputs.external_ip }}
           GCP_SA_KEY: ${{ secrets.GCP_SERVICE_ACCOUNT_KEY }}
         run: |
-          # Create docker-compose file
-          cat > /tmp/docker-compose.yml << 'EOF'
-          version: '3.8'
-          
-          services:
-            auth-db:
-              image: postgres:15
-              restart: always
-              environment:
-                POSTGRES_USER: authuser
-                POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD}
-                POSTGRES_DB: authdb
-              volumes:
-                - auth_db_data:/var/lib/postgresql/data
-              healthcheck:
-                test: ["CMD-SHELL", "pg_isready -U authuser -d authdb"]
-                interval: 5s
-                timeout: 5s
-                retries: 5
-          
-            upload-db:
-              image: postgres:15
-              restart: always
-              environment:
-                POSTGRES_USER: uploaduser
-                POSTGRES_PASSWORD: ${UPLOAD_DB_PASSWORD}
-                POSTGRES_DB: uploaddb
-              volumes:
-                - upload_db_data:/var/lib/postgresql/data
-              healthcheck:
-                test: ["CMD-SHELL", "pg_isready -U uploaduser -d uploaddb"]
-                interval: 5s
-                timeout: 5s
-                retries: 5
-          
-            auth-service:
-              image: docker.io/${{ secrets.DOCKER_USERNAME }}/videotube-auth:latest
-              restart: always
-              ports:
-                - "8081:8081"
-              environment:
-                PORT: 8081
-                GOOGLE_PROJECT_ID: ${{ env.PROJECT_ID }}
-                GOOGLE_APPLICATION_CREDENTIALS_JSON: ${GCP_SA_KEY}
-                SENDGRID_FROM: noreply@videotube.app
-                FRONTEND_URL: http://${EXTERNAL_IP}:3000
-                GOOGLE_REDIRECT_URL: http://${EXTERNAL_IP}:8081/api/v1/auth/google/callback
-                MICROSOFT_REDIRECT_URL: http://${EXTERNAL_IP}:8081/api/v1/auth/microsoft/callback
-              depends_on:
-                auth-db:
-                  condition: service_healthy
-          
-            upload-service:
-              image: docker.io/${{ secrets.DOCKER_USERNAME }}/videotube-upload:latest
-              restart: always
-              ports:
-                - "8082:8082"
-              environment:
-                PORT: 8082
-                GOOGLE_PROJECT_ID: ${{ env.PROJECT_ID }}
-                GOOGLE_APPLICATION_CREDENTIALS_JSON: ${GCP_SA_KEY}
-                GOOGLE_BUCKET_NAME: dat510-group20-testbucket
-                GOOGLE_REGION: ${{ env.REGION }}
-                TRANSCODER_LOCATION: ${{ env.REGION }}
-                AUTH_SERVICE_URL: http://auth-service:8081
-              depends_on:
-                upload-db:
-                  condition: service_healthy
-          
-          volumes:
-            auth_db_data:
-            upload_db_data:
-          EOF
-          
-          # Create .env file with secrets
-          cat > /tmp/.env << EOF
-          AUTH_DB_PASSWORD=$(openssl rand -base64 32)
-          UPLOAD_DB_PASSWORD=$(openssl rand -base64 32)
-          GCP_SA_KEY=$GCP_SA_KEY
-          EXTERNAL_IP=$EXTERNAL_IP
-          EOF
-          
-          # Copy files to VM
-          gcloud compute scp /tmp/docker-compose.yml $VM_NAME:/opt/videotube/ --zone=$ZONE
-          gcloud compute scp /tmp/.env $VM_NAME:/opt/videotube/ --zone=$ZONE
-          
-          # Deploy services on VM
+          # Deploy services: login, pull latest images, restart containers
           gcloud compute ssh $VM_NAME --zone=$ZONE --command="
-            cd /opt/videotube && \
+            echo 'Logging into Docker Hub...' && \
             docker login -u ${{ secrets.DOCKER_USERNAME }} -p ${{ secrets.DOCKER_PASSWORD }} && \
-            docker-compose pull && \
-            docker-compose down || true && \
-            docker-compose up -d && \
-            echo 'Services deployed successfully!'
+            
+            echo 'Stopping old containers...' && \
+            docker stop videotube-auth videotube-upload 2>/dev/null || true && \
+            docker rm videotube-auth videotube-upload 2>/dev/null || true && \
+            
+            echo 'Pulling latest images from Docker Hub...' && \
+            docker pull ${{ secrets.DOCKER_USERNAME }}/videotube-auth:latest && \
+            docker pull ${{ secrets.DOCKER_USERNAME }}/videotube-upload:latest && \
+            
+            echo 'Starting Auth Service...' && \
+            docker run -d \
+              --name videotube-auth \
+              --restart always \
+              -p 8081:8081 \
+              -e PORT=8081 \
+              -e GOOGLE_PROJECT_ID=${{ env.PROJECT_ID }} \
+              -e GOOGLE_APPLICATION_CREDENTIALS_JSON='$GCP_SA_KEY' \
+              -e SENDGRID_FROM=noreply@videotube.app \
+              -e FRONTEND_URL=http://$EXTERNAL_IP:3000 \
+              -e GOOGLE_REDIRECT_URL=http://$EXTERNAL_IP:8081/api/v1/auth/google/callback \
+              -e MICROSOFT_REDIRECT_URL=http://$EXTERNAL_IP:8081/api/v1/auth/microsoft/callback \
+              ${{ secrets.DOCKER_USERNAME }}/videotube-auth:latest && \
+            
+            echo 'Starting Upload Service...' && \
+            docker run -d \
+              --name videotube-upload \
+              --restart always \
+              -p 8082:8082 \
+              -e PORT=8082 \
+              -e GOOGLE_PROJECT_ID=${{ env.PROJECT_ID }} \
+              -e GOOGLE_APPLICATION_CREDENTIALS_JSON='$GCP_SA_KEY' \
+              -e GOOGLE_BUCKET_NAME=dat510-group20-testbucket \
+              -e GOOGLE_REGION=${{ env.REGION }} \
+              -e TRANSCODER_LOCATION=${{ env.REGION }} \
+              -e AUTH_SERVICE_URL=http://$EXTERNAL_IP:8081 \
+              ${{ secrets.DOCKER_USERNAME }}/videotube-upload:latest && \
+            
+            echo 'Deployment successful! Services are running.' && \
+            docker ps --filter name=videotube
           "
-          
-          # Clean up local files
-          rm /tmp/docker-compose.yml /tmp/.env
 
       - name: Wait for Services to Start
         run: |

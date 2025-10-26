@@ -350,7 +350,20 @@ jobs:
         run: |
           echo "## 🌐 Frontend Deployed!" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Frontend URL**: https://storage.googleapis.com/videotube-frontend-prod/index.html" >> $GITHUB_STEP_SUMMARY
+          echo "### 📱 Access Your App:" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Use this URL to access your frontend:" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          echo "http://videotube-frontend-prod.storage.googleapis.com/index.html" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "⚠️ **Important**: Always use the URL above (not storage.googleapis.com/bucket-name/...)" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 🔗 Routes:" >> $GITHUB_STEP_SUMMARY
+          echo "- Home: \`http://videotube-frontend-prod.storage.googleapis.com/index.html\`" >> $GITHUB_STEP_SUMMARY
+          echo "- Auth: \`http://videotube-frontend-prod.storage.googleapis.com/index.html#/Auth\`" >> $GITHUB_STEP_SUMMARY
+          echo "- Upload: \`http://videotube-frontend-prod.storage.googleapis.com/index.html#/Upload\`" >> $GITHUB_STEP_SUMMARY
+          echo "- Profile: \`http://videotube-frontend-prod.storage.googleapis.com/index.html#/profile\`" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### API Endpoints:" >> $GITHUB_STEP_SUMMARY
           echo "- Auth: ${{ steps.service-urls.outputs.auth_url }}" >> $GITHUB_STEP_SUMMARY

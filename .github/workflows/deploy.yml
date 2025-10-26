@@ -321,6 +321,17 @@ jobs:
         working-directory: 7project/frontend
         run: npm run build
 
+      - name: Verify Build Output
+        working-directory: 7project/frontend
+        run: |
+          echo "Checking dist directory contents..."
+          ls -la dist/
+          if [ ! -f "dist/index.html" ]; then
+            echo "ERROR: dist/index.html not found!"
+            exit 1
+          fi
+          echo "✓ Build successful, index.html exists"
+
       - name: Deploy to Cloud Storage
         run: |
           # Create bucket if it doesn't exist

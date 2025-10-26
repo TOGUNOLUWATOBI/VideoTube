@@ -5,7 +5,7 @@ on:
     branches:
       - main
       - production
-      - feat/initial-deployment
+      - feat/inital-deployment
   workflow_dispatch:  # Allow manual trigger
 
 env:

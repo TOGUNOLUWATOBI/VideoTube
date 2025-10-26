@@ -8,34 +8,38 @@ import (
 
 	secretmanager "cloud.google.com/go/secretmanager/apiv1"
 	"cloud.google.com/go/secretmanager/apiv1/secretmanagerpb"
+	"google.golang.org/api/option"
 )
 
-// GetSecret retrieves a secret from Google Secret Manager or falls back to environment variable
-// Priority: 1. GCP Secret Manager, 2. Environment Variable, 3. Default Value
+// GetSecret retrieves a secret from Google Secret Manager only
+// Requires GOOGLE_PROJECT_ID environment variable to be set
+// For Docker: Also requires GOOGLE_APPLICATION_CREDENTIALS_JSON with service account key JSON
 func GetSecret(secretName string, fallbackEnvVar string, defaultValue string) string {
-	// First, check if it's already set as an environment variable (for local development)
-	if envValue := os.Getenv(fallbackEnvVar); envValue != "" {
-		log.Printf("Using environment variable for %s", fallbackEnvVar)
-		return envValue
-	}
-
-	// Try to get from Secret Manager
+	// Require GOOGLE_PROJECT_ID to be set
 	projectID := os.Getenv("GOOGLE_PROJECT_ID")
 	if projectID == "" {
-		// If no project ID, we're running locally, use default
-		log.Printf("No GOOGLE_PROJECT_ID found, using default value for %s", secretName)
-		if defaultValue != "" {
-			return defaultValue
-		}
-		return ""
+		log.Fatalf("GOOGLE_PROJECT_ID environment variable must be set")
 	}
 
 	// Access Secret Manager
 	ctx := context.Background()
-	client, err := secretmanager.NewClient(ctx)
+
+	var client *secretmanager.Client
+	var err error
+
+	// Check if service account key JSON is provided as environment variable (for Docker)
+	serviceAccountJSON := os.Getenv("GOOGLE_APPLICATION_CREDENTIALS_JSON")
+	if serviceAccountJSON != "" {
+		log.Println("Using service account credentials from GOOGLE_APPLICATION_CREDENTIALS_JSON")
+		client, err = secretmanager.NewClient(ctx, option.WithCredentialsJSON([]byte(serviceAccountJSON)))
+	} else {
+		// Use application default credentials (for local development with gcloud auth)
+		log.Println("Using application default credentials")
+		client, err = secretmanager.NewClient(ctx)
+	}
+
 	if err != nil {
-		log.Printf("Failed to create Secret Manager client: %v, using default", err)
-		return defaultValue
+		log.Fatalf("Failed to create Secret Manager client: %v", err)
 	}
 	defer client.Close()
 
@@ -49,8 +53,12 @@ func GetSecret(secretName string, fallbackEnvVar string, defaultValue string) st
 
 	result, err := client.AccessSecretVersion(ctx, req)
 	if err != nil {
-		log.Printf("Failed to access secret %s: %v, using default", secretName, err)
-		return defaultValue
+		log.Printf("Failed to access secret %s: %v", secretName, err)
+		if defaultValue != "" {
+			log.Printf("Using default value for %s", secretName)
+			return defaultValue
+		}
+		log.Fatalf("Required secret %s not found in Secret Manager and no default value provided", secretName)
 	}
 
 	secretValue := string(result.Payload.Data)
@@ -62,7 +70,7 @@ func GetSecret(secretName string, fallbackEnvVar string, defaultValue string) st
 func MustGetSecret(secretName string, fallbackEnvVar string) string {
 	value := GetSecret(secretName, fallbackEnvVar, "")
 	if value == "" {
-		panic(fmt.Sprintf("Required secret %s (%s) not found in Secret Manager or environment", secretName, fallbackEnvVar))
+		panic(fmt.Sprintf("Required secret %s (%s) not found in Secret Manager", secretName, fallbackEnvVar))
 	}
 	return value
 }

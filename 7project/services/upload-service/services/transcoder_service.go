@@ -4,13 +4,13 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
 	"strings"
 
 	transcoder "cloud.google.com/go/video/transcoder/apiv1"
 	"cloud.google.com/go/video/transcoder/apiv1/transcoderpb"
 	"google.golang.org/api/option"
 	"upload/models"
-	"upload/secrets"
 )
 
 // TranscoderService interface for video transcoding operations
@@ -31,18 +31,17 @@ type transcoderService struct {
 func NewTranscoderService(projectID, location, credentialsPath string) (TranscoderService, error) {
 	ctx := context.Background()
 
-	// Get credentials from Secret Manager or use default
-	credsJSON, err := secrets.GetServiceAccountCredentials("upload-service-account-key")
-	if err != nil {
-		return nil, fmt.Errorf("failed to get service account credentials: %w", err)
-	}
-
 	var client *transcoder.Client
-	if credsJSON != nil {
-		// Use credentials from Secret Manager
+	var err error
+
+	// Check if service account key JSON is provided as environment variable
+	serviceAccountJSON := os.Getenv("GOOGLE_APPLICATION_CREDENTIALS_JSON")
+	if serviceAccountJSON != "" {
+		// Use credentials from environment variable
+		credsJSON := []byte(serviceAccountJSON)
 		client, err = transcoder.NewClient(ctx, option.WithCredentialsJSON(credsJSON))
 	} else {
-		// Use default credentials (Application Default Credentials)
+		// Use application default credentials (for local development with gcloud auth)
 		client, err = transcoder.NewClient(ctx)
 	}
 

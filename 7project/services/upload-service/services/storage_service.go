@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -11,7 +12,6 @@ import (
 	"golang.org/x/oauth2/google"
 	"google.golang.org/api/option"
 	"upload/config"
-	"upload/secrets"
 )
 
 type StorageService interface {
@@ -24,24 +24,24 @@ type StorageService interface {
 type storageService struct {
 	client     *storage.Client
 	bucketName string
-	credsJSON  []byte // Store credentials as bytes instead of file path
+	credsJSON  []byte // Store credentials as bytes
 }
 
 func NewStorageService(cfg *config.Config) (StorageService, error) {
 	ctx := context.Background()
 
-	// Get credentials from Secret Manager or use default
-	credsJSON, err := secrets.GetServiceAccountCredentials("upload-service-account-key")
-	if err != nil {
-		return nil, fmt.Errorf("failed to get service account credentials: %w", err)
-	}
-
 	var client *storage.Client
-	if credsJSON != nil {
-		// Use credentials from Secret Manager
+	var err error
+	var credsJSON []byte
+
+	// Check if service account key JSON is provided as environment variable
+	serviceAccountJSON := os.Getenv("GOOGLE_APPLICATION_CREDENTIALS_JSON")
+	if serviceAccountJSON != "" {
+		// Use credentials from environment variable
+		credsJSON = []byte(serviceAccountJSON)
 		client, err = storage.NewClient(ctx, option.WithCredentialsJSON(credsJSON))
 	} else {
-		// Use default credentials (Application Default Credentials)
+		// Use application default credentials (for local development with gcloud auth)
 		client, err = storage.NewClient(ctx)
 	}
 

@@ -81,8 +81,12 @@ func (oc *OAuthController) GoogleLogin(c *gin.Context) {
 	state := generateStateOauthCookie(c.Writer)
 	url := googleOAuthConfig.AuthCodeURL(state)
 
-	// Return the URL as JSON instead of redirecting
-	c.JSON(http.StatusOK, gin.H{
+	// Return the URL as JSON with HTML escaping disabled
+	c.Header("Content-Type", "application/json")
+	encoder := json.NewEncoder(c.Writer)
+	encoder.SetEscapeHTML(false)
+	c.Status(http.StatusOK)
+	encoder.Encode(gin.H{
 		"url":   url,
 		"state": state,
 	})
@@ -182,8 +186,12 @@ func (oc *OAuthController) MicrosoftLogin(c *gin.Context) {
 	state := generateStateOauthCookie(c.Writer)
 	url := microsoftOAuthConfig.AuthCodeURL(state)
 
-	// Return the URL as JSON instead of redirecting
-	c.JSON(http.StatusOK, gin.H{
+	// Return the URL as JSON with HTML escaping disabled
+	c.Header("Content-Type", "application/json")
+	encoder := json.NewEncoder(c.Writer)
+	encoder.SetEscapeHTML(false)
+	c.Status(http.StatusOK)
+	encoder.Encode(gin.H{
 		"url":   url,
 		"state": state,
 	})

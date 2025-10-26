@@ -49,7 +49,7 @@ func Load() (*Config, error) {
 	// OAuth secrets - optional for local development
 	googleClientID := secrets.GetSecret("google-client-id", "GOOGLE_CLIENT_ID", "")
 	googleClientSecret := secrets.GetSecret("google-client-secret", "GOOGLE_CLIENT_SECRET", "")
-	googleRedirectURL := getEnvWithDefault("GOOGLE_REDIRECT_URL", "http://localhost:8081/api/v1/auth/google/callback")
+	googleRedirectURL := getEnvWithDefault("GOOGLE_REDIRECT_URL", "http://localhost:5173/oauth-callback")
 
 	microsoftClientID := secrets.GetSecret("microsoft-client-id", "MICROSOFT_CLIENT_ID", "")
 	microsoftClientSecret := secrets.GetSecret("microsoft-client-secret", "MICROSOFT_CLIENT_SECRET", "")

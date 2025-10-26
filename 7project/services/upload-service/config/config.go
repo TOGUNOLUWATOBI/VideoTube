@@ -27,29 +27,32 @@ type Config struct {
 	UploadTimeout  int // in seconds
 }
 
-// Load reads configuration from Secret Manager (GCP) or environment variables (local).
-// Priority: 1. GCP Secret Manager, 2. Environment Variable, 3. Default Value
+// Load reads configuration from Secret Manager (GCP) only.
+// All secrets must be in GCP Secret Manager or GOOGLE_PROJECT_ID environment variable.
 func Load() (*Config, error) {
 	port := getEnvWithDefault("PORT", "8082")
 
 	// Required secrets - will fail if not found
 	databaseURL := secrets.GetSecret("upload-database-url", "DATABASE_URL", "")
 	if databaseURL == "" {
-		return nil, errors.New("DATABASE_URL not found in Secret Manager or environment")
+		return nil, errors.New("DATABASE_URL not found in Secret Manager")
 	}
 
 	jwtSecret := secrets.GetSecret("jwt-secret", "JWT_SECRET", "")
 	if jwtSecret == "" {
-		return nil, errors.New("JWT_SECRET not found in Secret Manager or environment")
+		return nil, errors.New("JWT_SECRET not found in Secret Manager")
 	}
 
+	// Auth service URL - can be environment variable (for container networking)
 	authServiceURL := getEnvWithDefault("AUTH_SERVICE_URL", "http://localhost:8081")
 
-	googleProjectID := getEnvWithDefault("GOOGLE_PROJECT_ID", "")
+	// Google Cloud settings - from environment variables
+	googleProjectID := os.Getenv("GOOGLE_PROJECT_ID")
 	if googleProjectID == "" {
 		return nil, errors.New("GOOGLE_PROJECT_ID environment variable is not set")
 	}
 
+	// GCS bucket name - from environment variable (deployment-specific)
 	googleBucketName := getEnvWithDefault("GOOGLE_BUCKET_NAME", "")
 	if googleBucketName == "" {
 		return nil, errors.New("GOOGLE_BUCKET_NAME environment variable is not set")

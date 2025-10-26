@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - production
+      - feat/initial-deployment
   workflow_dispatch:  # Allow manual trigger
 
 env:
@@ -73,103 +74,217 @@ jobs:
         with:
           project_id: ${{ env.PROJECT_ID }}
 
-      - name: Configure Docker for GCP
+      - name: Create or Get VM Instance
+        id: vm-setup
         run: |
-          gcloud auth configure-docker
+          VM_NAME="videotube-services"
+          ZONE="${{ env.REGION }}-a"
+          
+          # Check if VM exists
+          if gcloud compute instances describe $VM_NAME --zone=$ZONE 2>/dev/null; then
+            echo "VM already exists"
+            VM_STATUS=$(gcloud compute instances describe $VM_NAME --zone=$ZONE --format='get(status)')
+            
+            if [ "$VM_STATUS" != "RUNNING" ]; then
+              echo "Starting VM..."
+              gcloud compute instances start $VM_NAME --zone=$ZONE
+              sleep 30
+            fi
+          else
+            echo "Creating new VM instance..."
+            gcloud compute instances create $VM_NAME \
+              --zone=$ZONE \
+              --machine-type=e2-medium \
+              --boot-disk-size=30GB \
+              --boot-disk-type=pd-standard \
+              --image-family=ubuntu-2204-lts \
+              --image-project=ubuntu-os-cloud \
+              --tags=http-server,https-server \
+              --metadata=startup-script='#!/bin/bash
+                # Install Docker
+                curl -fsSL https://get.docker.com -o get-docker.sh
+                sh get-docker.sh
+                usermod -aG docker $USER
+                
+                # Install Docker Compose
+                curl -L "https://github.com/docker/compose/releases/latest/download/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose
+                chmod +x /usr/local/bin/docker-compose
+                
+                # Create deployment directory
+                mkdir -p /opt/videotube
+                chown -R $USER:$USER /opt/videotube
+              '
+            
+            echo "Waiting for VM to be ready..."
+            sleep 60
+          fi
+          
+          # Create firewall rules if they don't exist
+          gcloud compute firewall-rules create allow-auth-service \
+            --allow=tcp:8081 \
+            --target-tags=http-server \
+            --description="Allow auth service traffic" 2>/dev/null || echo "Firewall rule already exists"
+          
+          gcloud compute firewall-rules create allow-upload-service \
+            --allow=tcp:8082 \
+            --target-tags=http-server \
+            --description="Allow upload service traffic" 2>/dev/null || echo "Firewall rule already exists"
+          
+          # Get external IP
+          EXTERNAL_IP=$(gcloud compute instances describe $VM_NAME --zone=$ZONE --format='get(networkInterfaces[0].accessConfigs[0].natIP)')
+          echo "external_ip=$EXTERNAL_IP" >> $GITHUB_OUTPUT
+          echo "vm_name=$VM_NAME" >> $GITHUB_OUTPUT
+          echo "zone=$ZONE" >> $GITHUB_OUTPUT
+          
+          echo "VM External IP: $EXTERNAL_IP"
 
-      - name: Deploy Auth Service to Cloud Run
+      - name: Deploy Services to VM
+        env:
+          VM_NAME: ${{ steps.vm-setup.outputs.vm_name }}
+          ZONE: ${{ steps.vm-setup.outputs.zone }}
+          EXTERNAL_IP: ${{ steps.vm-setup.outputs.external_ip }}
+          GCP_SA_KEY: ${{ secrets.GCP_SERVICE_ACCOUNT_KEY }}
         run: |
-          gcloud run deploy auth-service \
-            --image docker.io/${{ secrets.DOCKER_USERNAME }}/videotube-auth:latest \
-            --platform managed \
-            --region ${{ env.REGION }} \
-            --allow-unauthenticated \
-            --add-cloudsql-instances ${{ env.PROJECT_ID }}:${{ env.REGION }}:auth-db \
-            --set-env-vars PORT=8080 \
-            --set-secrets DATABASE_URL=auth-database-url:latest \
-            --set-secrets JWT_SECRET=jwt-secret:latest \
-            --set-secrets GOOGLE_CLIENT_ID=google-client-id:latest \
-            --set-secrets GOOGLE_CLIENT_SECRET=google-client-secret:latest \
-            --set-secrets MICROSOFT_CLIENT_ID=microsoft-client-id:latest \
-            --set-secrets MICROSOFT_CLIENT_SECRET=microsoft-client-secret:latest \
-            --set-secrets SENDGRID_API_KEY=sendgrid-api-key:latest \
-            --set-env-vars SENDGRID_FROM=noreply@videotube.app \
-            --set-env-vars FRONTEND_URL=https://storage.googleapis.com/videotube-frontend-prod \
-            --memory 512Mi \
-            --cpu 1 \
-            --max-instances 10 \
-            --min-instances 0 \
-            --timeout 300 \
-            --quiet
-
-      - name: Get Auth Service URL
-        id: auth-url
-        run: |
-          AUTH_URL=$(gcloud run services describe auth-service \
-            --region=${{ env.REGION }} \
-            --format='value(status.url)')
-          echo "url=$AUTH_URL" >> $GITHUB_OUTPUT
-          echo "Auth Service URL: $AUTH_URL"
-
-      - name: Deploy Upload Service to Cloud Run
-        run: |
-          gcloud run deploy upload-service \
-            --image docker.io/${{ secrets.DOCKER_USERNAME }}/videotube-upload:latest \
-            --platform managed \
-            --region ${{ env.REGION }} \
-            --allow-unauthenticated \
-            --add-cloudsql-instances ${{ env.PROJECT_ID }}:${{ env.REGION }}:upload-db \
-            --set-env-vars PORT=8080 \
-            --set-env-vars AUTH_SERVICE_URL=${{ steps.auth-url.outputs.url }} \
-            --set-env-vars GOOGLE_PROJECT_ID=${{ env.PROJECT_ID }} \
-            --set-env-vars GOOGLE_BUCKET_NAME=dat510-group20-testbucket \
-            --set-env-vars GOOGLE_REGION=${{ env.REGION }} \
-            --set-env-vars TRANSCODER_LOCATION=${{ env.REGION }} \
-            --set-secrets DATABASE_URL=upload-database-url:latest \
-            --set-secrets JWT_SECRET=jwt-secret:latest \
-            --memory 1Gi \
-            --cpu 2 \
-            --max-instances 10 \
-            --min-instances 0 \
-            --timeout 900 \
-            --concurrency 80 \
-            --quiet
-
-      - name: Get Upload Service URL
-        id: upload-url
-        run: |
-          UPLOAD_URL=$(gcloud run services describe upload-service \
-            --region=${{ env.REGION }} \
-            --format='value(status.url)')
-          echo "url=$UPLOAD_URL" >> $GITHUB_OUTPUT
-          echo "Upload Service URL: $UPLOAD_URL"
-
-      - name: Configure CORS for Cloud Storage
-        run: |
-          cat > /tmp/cors-config.json << EOF
-          [
-            {
-              "origin": ["${{ steps.auth-url.outputs.url }}", "${{ steps.upload-url.outputs.url }}", "https://storage.googleapis.com", "https://*.run.app"],
-              "method": ["GET", "HEAD", "OPTIONS"],
-              "responseHeader": ["Content-Type", "Content-Length", "Content-Range", "Range", "Accept-Ranges"],
-              "maxAgeSeconds": 3600
-            }
-          ]
+          # Create docker-compose file
+          cat > /tmp/docker-compose.yml << 'EOF'
+          version: '3.8'
+          
+          services:
+            auth-db:
+              image: postgres:15
+              restart: always
+              environment:
+                POSTGRES_USER: authuser
+                POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD}
+                POSTGRES_DB: authdb
+              volumes:
+                - auth_db_data:/var/lib/postgresql/data
+              healthcheck:
+                test: ["CMD-SHELL", "pg_isready -U authuser -d authdb"]
+                interval: 5s
+                timeout: 5s
+                retries: 5
+          
+            upload-db:
+              image: postgres:15
+              restart: always
+              environment:
+                POSTGRES_USER: uploaduser
+                POSTGRES_PASSWORD: ${UPLOAD_DB_PASSWORD}
+                POSTGRES_DB: uploaddb
+              volumes:
+                - upload_db_data:/var/lib/postgresql/data
+              healthcheck:
+                test: ["CMD-SHELL", "pg_isready -U uploaduser -d uploaddb"]
+                interval: 5s
+                timeout: 5s
+                retries: 5
+          
+            auth-service:
+              image: docker.io/${{ secrets.DOCKER_USERNAME }}/videotube-auth:latest
+              restart: always
+              ports:
+                - "8081:8081"
+              environment:
+                PORT: 8081
+                GOOGLE_PROJECT_ID: ${{ env.PROJECT_ID }}
+                GOOGLE_APPLICATION_CREDENTIALS_JSON: ${GCP_SA_KEY}
+                SENDGRID_FROM: noreply@videotube.app
+                FRONTEND_URL: http://${EXTERNAL_IP}:3000
+                GOOGLE_REDIRECT_URL: http://${EXTERNAL_IP}:8081/api/v1/auth/google/callback
+                MICROSOFT_REDIRECT_URL: http://${EXTERNAL_IP}:8081/api/v1/auth/microsoft/callback
+              depends_on:
+                auth-db:
+                  condition: service_healthy
+          
+            upload-service:
+              image: docker.io/${{ secrets.DOCKER_USERNAME }}/videotube-upload:latest
+              restart: always
+              ports:
+                - "8082:8082"
+              environment:
+                PORT: 8082
+                GOOGLE_PROJECT_ID: ${{ env.PROJECT_ID }}
+                GOOGLE_APPLICATION_CREDENTIALS_JSON: ${GCP_SA_KEY}
+                GOOGLE_BUCKET_NAME: dat510-group20-testbucket
+                GOOGLE_REGION: ${{ env.REGION }}
+                TRANSCODER_LOCATION: ${{ env.REGION }}
+                AUTH_SERVICE_URL: http://auth-service:8081
+              depends_on:
+                upload-db:
+                  condition: service_healthy
+          
+          volumes:
+            auth_db_data:
+            upload_db_data:
           EOF
-          gcloud storage buckets update gs://dat510-group20-testbucket --cors-file=/tmp/cors-config.json
+          
+          # Create .env file with secrets
+          cat > /tmp/.env << EOF
+          AUTH_DB_PASSWORD=$(openssl rand -base64 32)
+          UPLOAD_DB_PASSWORD=$(openssl rand -base64 32)
+          GCP_SA_KEY=$GCP_SA_KEY
+          EXTERNAL_IP=$EXTERNAL_IP
+          EOF
+          
+          # Copy files to VM
+          gcloud compute scp /tmp/docker-compose.yml $VM_NAME:/opt/videotube/ --zone=$ZONE
+          gcloud compute scp /tmp/.env $VM_NAME:/opt/videotube/ --zone=$ZONE
+          
+          # Deploy services on VM
+          gcloud compute ssh $VM_NAME --zone=$ZONE --command="
+            cd /opt/videotube && \
+            docker login -u ${{ secrets.DOCKER_USERNAME }} -p ${{ secrets.DOCKER_PASSWORD }} && \
+            docker-compose pull && \
+            docker-compose down || true && \
+            docker-compose up -d && \
+            echo 'Services deployed successfully!'
+          "
+          
+          # Clean up local files
+          rm /tmp/docker-compose.yml /tmp/.env
+
+      - name: Wait for Services to Start
+        run: |
+          echo "Waiting for services to start..."
+          sleep 30
+
+      - name: Verify Deployment
+        env:
+          EXTERNAL_IP: ${{ steps.vm-setup.outputs.external_ip }}
+        run: |
+          echo "Testing Auth Service health check..."
+          curl -f http://$EXTERNAL_IP:8081/api/v1/auth/healthz || echo "⚠️ Auth service not responding yet"
+          
+          echo "Testing Upload Service health check..."
+          curl -f http://$EXTERNAL_IP:8082/api/v1/upload/healthz || echo "⚠️ Upload service not responding yet"
 
       - name: Deployment Summary
+        env:
+          EXTERNAL_IP: ${{ steps.vm-setup.outputs.external_ip }}
         run: |
           echo "## 🚀 Deployment Successful!" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### Service URLs:" >> $GITHUB_STEP_SUMMARY
-          echo "- **Auth Service**: ${{ steps.auth-url.outputs.url }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **Upload Service**: ${{ steps.upload-url.outputs.url }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Auth Service**: http://$EXTERNAL_IP:8081" >> $GITHUB_STEP_SUMMARY
+          echo "- **Auth Service Swagger**: http://$EXTERNAL_IP:8081/swagger/index.html" >> $GITHUB_STEP_SUMMARY
+          echo "- **Upload Service**: http://$EXTERNAL_IP:8082" >> $GITHUB_STEP_SUMMARY
+          echo "- **Upload Service Swagger**: http://$EXTERNAL_IP:8082/swagger/index.html" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### VM Details:" >> $GITHUB_STEP_SUMMARY
+          echo "- **Instance Name**: ${{ steps.vm-setup.outputs.vm_name }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Zone**: ${{ steps.vm-setup.outputs.zone }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **External IP**: $EXTERNAL_IP" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### Next Steps:" >> $GITHUB_STEP_SUMMARY
-          echo "1. Update OAuth redirect URLs" >> $GITHUB_STEP_SUMMARY
+          echo "1. Update OAuth redirect URLs to use: http://$EXTERNAL_IP:8081" >> $GITHUB_STEP_SUMMARY
           echo "2. Update frontend API configuration" >> $GITHUB_STEP_SUMMARY
-          echo "3. Deploy frontend to Cloud Storage or CDN" >> $GITHUB_STEP_SUMMARY
+          echo "3. Consider setting up a domain name and SSL certificate" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### SSH Access:" >> $GITHUB_STEP_SUMMARY
+          echo "\`\`\`bash" >> $GITHUB_STEP_SUMMARY
+          echo "gcloud compute ssh ${{ steps.vm-setup.outputs.vm_name }} --zone=${{ steps.vm-setup.outputs.zone }}" >> $GITHUB_STEP_SUMMARY
+          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
 
   deploy-frontend:
     name: Deploy Frontend
@@ -200,13 +315,20 @@ jobs:
       - name: Set up Cloud SDK
         uses: google-github-actions/setup-gcloud@v2
 
-      - name: Get Service URLs
+      - name: Get VM External IP
         id: service-urls
         run: |
-          AUTH_URL=$(gcloud run services describe auth-service --region=${{ env.REGION }} --format='value(status.url)')
-          UPLOAD_URL=$(gcloud run services describe upload-service --region=${{ env.REGION }} --format='value(status.url)')
+          VM_NAME="videotube-services"
+          ZONE="${{ env.REGION }}-a"
+          EXTERNAL_IP=$(gcloud compute instances describe $VM_NAME --zone=$ZONE --format='get(networkInterfaces[0].accessConfigs[0].natIP)')
+          
+          AUTH_URL="http://$EXTERNAL_IP:8081"
+          UPLOAD_URL="http://$EXTERNAL_IP:8082"
+          
           echo "auth_url=$AUTH_URL" >> $GITHUB_OUTPUT
           echo "upload_url=$UPLOAD_URL" >> $GITHUB_OUTPUT
+          echo "Auth Service URL: $AUTH_URL"
+          echo "Upload Service URL: $UPLOAD_URL"
 
       - name: Update API Configuration
         working-directory: 7project/frontend/src/config

@@ -235,27 +235,22 @@ jobs:
             fi
 
             echo 'Configuring Caddyfile...'
-            sudo tee /etc/caddy/Caddyfile > /dev/null <<'EOF'
-$EXTERNAL_IP.nip.io {
-    # 🔒 Route Auth Service
-    # Matches /api/v1/auth/* and forwards to port 8081
-    handle /api/v1/auth/* {
-        reverse_proxy localhost:8081
-    }
-
-    # 📤 Route Upload Service
-    # Matches /api/v1/upload/* and forwards to port 8082
-    handle /api/v1/upload/* {
-        reverse_proxy localhost:8082
-    }
-
-    # 🌐 Route Frontend
-    # Forwards all other traffic to the frontend container on port 3000
-    handle {
-        reverse_proxy localhost:3000
-    }
-}
-EOF
+            echo '$EXTERNAL_IP.nip.io {' | sudo tee /etc/caddy/Caddyfile > /dev/null
+            echo '    # Route Auth Service' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
+            echo '    handle /api/v1/auth/* {' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
+            echo '        reverse_proxy localhost:8081' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
+            echo '    }' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
+            echo '' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
+            echo '    # Route Upload Service' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
+            echo '    handle /api/v1/upload/* {' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
+            echo '        reverse_proxy localhost:8082' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
+            echo '    }' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
+            echo '' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
+            echo '    # Route Frontend' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
+            echo '    handle {' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
+            echo '        reverse_proxy localhost:3000' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
+            echo '    }' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
+            echo '}' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
 
             echo 'Reloading Caddy...'
             sudo systemctl enable caddy

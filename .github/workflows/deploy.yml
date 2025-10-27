@@ -132,6 +132,19 @@ jobs:
             --description="Allow upload service traffic" \
             --project=dat-515-475115 2>/dev/null || echo "Firewall rule already exists"
           
+          # Allow HTTPS traffic for Caddy
+          gcloud compute firewall-rules create allow-https \
+            --allow=tcp:443 \
+            --target-tags=https-server \
+            --description="Allow HTTPS traffic" \
+            --project=dat-515-475115 2>/dev/null || echo "Firewall rule already exists"
+          
+          gcloud compute firewall-rules create allow-http-redirect \
+            --allow=tcp:80 \
+            --target-tags=http-server \
+            --description="Allow HTTP traffic for redirect" \
+            --project=dat-515-475115 2>/dev/null || echo "Firewall rule already exists"
+          
           # Get external IP
           EXTERNAL_IP=$(gcloud compute instances describe $VM_NAME --zone=$ZONE --format='get(networkInterfaces[0].accessConfigs[0].natIP)')
           echo "external_ip=$EXTERNAL_IP" >> $GITHUB_OUTPUT
@@ -153,8 +166,8 @@ jobs:
             echo '${{ secrets.DOCKER_PASSWORD }}' | sudo docker login -u ${{ secrets.DOCKER_USERNAME }} --password-stdin
             
             echo 'Stopping old containers...'
-            sudo docker stop videotube-auth videotube-upload 2>/dev/null || true
-            sudo docker rm videotube-auth videotube-upload 2>/dev/null || true
+            sudo docker stop videotube-auth videotube-upload caddy-proxy 2>/dev/null || true
+            sudo docker rm videotube-auth videotube-upload caddy-proxy 2>/dev/null || true
             
             echo 'Pulling latest images from Docker Hub...'
             sudo docker pull ${{ secrets.DOCKER_USERNAME }}/videotube-auth:latest
@@ -169,9 +182,9 @@ jobs:
               -e GOOGLE_PROJECT_ID=${{ env.PROJECT_ID }} \
               -e GOOGLE_APPLICATION_CREDENTIALS_JSON='$GCP_SA_KEY' \
               -e SENDGRID_FROM=noreply@videotube.app \
-              -e FRONTEND_URL=http://$EXTERNAL_IP:3000 \
-              -e GOOGLE_REDIRECT_URL=http://$EXTERNAL_IP:8081/api/v1/auth/google/callback \
-              -e MICROSOFT_REDIRECT_URL=http://$EXTERNAL_IP:8081/api/v1/auth/microsoft/callback \
+              -e FRONTEND_URL=https://videotube-frontend-prod.storage.googleapis.com \
+              -e GOOGLE_REDIRECT_URL=https://auth.\$EXTERNAL_IP.nip.io/api/v1/auth/google/callback \
+              -e MICROSOFT_REDIRECT_URL=https://auth.\$EXTERNAL_IP.nip.io/api/v1/auth/microsoft/callback \
               ${{ secrets.DOCKER_USERNAME }}/videotube-auth:latest
             
             echo 'Starting Upload Service...'
@@ -185,17 +198,74 @@ jobs:
               -e GOOGLE_BUCKET_NAME=dat510-group20-testbucket \
               -e GOOGLE_REGION=${{ env.REGION }} \
               -e TRANSCODER_LOCATION=${{ env.REGION }} \
-              -e AUTH_SERVICE_URL=http://$EXTERNAL_IP:8081 \
+              -e AUTH_SERVICE_URL=http://localhost:8081 \
               ${{ secrets.DOCKER_USERNAME }}/videotube-upload:latest
             
+            echo 'Setting up Caddy reverse proxy with automatic HTTPS...'
+            
+            # Create Caddyfile for reverse proxy
+            cat > /tmp/Caddyfile << 'CADDYEOF'
+            {
+              email noreply@videotube.app
+              auto_https disable_redirects
+            }
+
+            # Auth service with HTTPS
+            https://auth.\$EXTERNAL_IP.nip.io {
+              reverse_proxy host.docker.internal:8081
+              
+              header {
+                Access-Control-Allow-Origin https://videotube-frontend-prod.storage.googleapis.com
+                Access-Control-Allow-Methods \"GET, POST, PUT, DELETE, OPTIONS\"
+                Access-Control-Allow-Headers \"Origin, Content-Length, Content-Type, Authorization\"
+                Access-Control-Allow-Credentials true
+              }
+            }
+
+            # Upload service with HTTPS
+            https://upload.\$EXTERNAL_IP.nip.io {
+              reverse_proxy host.docker.internal:8082
+              
+              header {
+                Access-Control-Allow-Origin https://videotube-frontend-prod.storage.googleapis.com
+                Access-Control-Allow-Methods \"GET, POST, PUT, DELETE, OPTIONS\"
+                Access-Control-Allow-Headers \"Origin, Content-Length, Content-Type, Authorization\"
+                Access-Control-Allow-Credentials true
+              }
+            }
+
+            # HTTP to HTTPS redirect for auth
+            http://auth.\$EXTERNAL_IP.nip.io {
+              redir https://auth.\$EXTERNAL_IP.nip.io{uri} permanent
+            }
+
+            # HTTP to HTTPS redirect for upload
+            http://upload.\$EXTERNAL_IP.nip.io {
+              redir https://upload.\$EXTERNAL_IP.nip.io{uri} permanent
+            }
+            CADDYEOF
+            
+            # Start Caddy with the configuration
+            sudo docker run -d \
+              --name caddy-proxy \
+              --restart always \
+              --add-host=host.docker.internal:host-gateway \
+              -p 80:80 \
+              -p 443:443 \
+              -v /tmp/Caddyfile:/etc/caddy/Caddyfile \
+              -v caddy_data:/data \
+              -v caddy_config:/config \
+              caddy:latest
+            
             echo 'Deployment successful! Services are running.'
-            sudo docker ps --filter name=videotube
+            sudo docker ps
           "
 
-      - name: Wait for Services to Start
+      - name: Wait for Services and SSL to Initialize
         run: |
-          echo "Waiting for services to start..."
-          sleep 30
+          echo "Waiting for services to start and SSL certificates to be provisioned..."
+          echo "This may take 1-2 minutes for initial SSL certificate setup..."
+          sleep 90
 
       - name: Verify Deployment
         env:
@@ -213,21 +283,25 @@ jobs:
         run: |
           echo "## 🚀 Deployment Successful!" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### Service URLs:" >> $GITHUB_STEP_SUMMARY
+          echo "### 🔒 HTTPS Service URLs (via Caddy):" >> $GITHUB_STEP_SUMMARY
+          echo "- **Auth Service**: https://auth.$EXTERNAL_IP.nip.io" >> $GITHUB_STEP_SUMMARY
+          echo "- **Auth Service Swagger**: https://auth.$EXTERNAL_IP.nip.io/swagger/index.html" >> $GITHUB_STEP_SUMMARY
+          echo "- **Upload Service**: https://upload.$EXTERNAL_IP.nip.io" >> $GITHUB_STEP_SUMMARY
+          echo "- **Upload Service Swagger**: https://upload.$EXTERNAL_IP.nip.io/swagger/index.html" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 🔓 Direct HTTP URLs (for debugging):" >> $GITHUB_STEP_SUMMARY
           echo "- **Auth Service**: http://$EXTERNAL_IP:8081" >> $GITHUB_STEP_SUMMARY
-          echo "- **Auth Service Swagger**: http://$EXTERNAL_IP:8081/swagger/index.html" >> $GITHUB_STEP_SUMMARY
           echo "- **Upload Service**: http://$EXTERNAL_IP:8082" >> $GITHUB_STEP_SUMMARY
-          echo "- **Upload Service Swagger**: http://$EXTERNAL_IP:8082/swagger/index.html" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### VM Details:" >> $GITHUB_STEP_SUMMARY
           echo "- **Instance Name**: ${{ steps.vm-setup.outputs.vm_name }}" >> $GITHUB_STEP_SUMMARY
           echo "- **Zone**: ${{ steps.vm-setup.outputs.zone }}" >> $GITHUB_STEP_SUMMARY
           echo "- **External IP**: $EXTERNAL_IP" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### Next Steps:" >> $GITHUB_STEP_SUMMARY
-          echo "1. Update OAuth redirect URLs to use: http://$EXTERNAL_IP:8081" >> $GITHUB_STEP_SUMMARY
-          echo "2. Update frontend API configuration" >> $GITHUB_STEP_SUMMARY
-          echo "3. Consider setting up a domain name and SSL certificate" >> $GITHUB_STEP_SUMMARY
+          echo "### 📝 Notes:" >> $GITHUB_STEP_SUMMARY
+          echo "- SSL certificates are automatically provisioned by Let's Encrypt via Caddy" >> $GITHUB_STEP_SUMMARY
+          echo "- Using nip.io for automatic DNS (*.IP.nip.io resolves to IP)" >> $GITHUB_STEP_SUMMARY
+          echo "- HTTPS endpoints handle CORS automatically" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### SSH Access:" >> $GITHUB_STEP_SUMMARY
           echo "\`\`\`bash" >> $GITHUB_STEP_SUMMARY
@@ -269,9 +343,12 @@ jobs:
           VM_NAME="videotube-services"
           ZONE="${{ env.REGION }}-a"
           EXTERNAL_IP=$(gcloud compute instances describe $VM_NAME --zone=$ZONE --format='get(networkInterfaces[0].accessConfigs[0].natIP)')
-          
-          AUTH_URL="http://$EXTERNAL_IP:8081"
-          UPLOAD_URL="http://$EXTERNAL_IP:8082"
+
+          # Use HTTPS URLs with nip.io for automatic DNS
+          AUTH_URL="https://auth.$EXTERNAL_IP.nip.io"
+          UPLOAD_URL="https://upload.$EXTERNAL_IP.nip.io"
+
+          echo "external_ip=$EXTERNAL_IP" >> $GITHUB_OUTPUT
           
           echo "auth_url=$AUTH_URL" >> $GITHUB_OUTPUT
           echo "upload_url=$UPLOAD_URL" >> $GITHUB_OUTPUT

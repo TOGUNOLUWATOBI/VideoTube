@@ -29,6 +29,8 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 		"http://localhost:8080",
 		"https://storage.googleapis.com",
 		"https://storage.cloud.google.com",
+		"https://videotube-frontend-prod.storage.googleapis.com",
+		"http://videotube-frontend-prod.storage.googleapis.com",
 	}
 	corsConfig.AllowCredentials = true
 	corsConfig.AllowHeaders = []string{"Origin", "Content-Length", "Content-Type", "Authorization"}

@@ -43,7 +43,7 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 	secureConfig.ContentTypeNosniff = true
 	secureConfig.BrowserXssFilter = true
 	secureConfig.ContentSecurityPolicy = "default-src 'self'"
-	secureConfig.SSLRedirect = true // Allow HTTP in development
+	secureConfig.SSLRedirect = false // Disable HTTPS redirect to allow HTTP
 	r.Use(secure.New(secureConfig))
 
 	// Set max multipart memory (for file uploads)

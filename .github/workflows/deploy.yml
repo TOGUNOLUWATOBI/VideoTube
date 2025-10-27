@@ -169,8 +169,6 @@ jobs:
               -e GOOGLE_PROJECT_ID=${{ env.PROJECT_ID }} \
               -e GOOGLE_APPLICATION_CREDENTIALS_JSON='$GCP_SA_KEY' \
               -e SENDGRID_FROM=oltog2574@uis.no \
-              -e GOOGLE_REDIRECT_URL=http://$EXTERNAL_IP:8081/api/v1/auth/google/callback \
-              -e MICROSOFT_REDIRECT_URL=http://$EXTERNAL_IP:8081/api/v1/auth/microsoft/callback \
               ${{ secrets.DOCKER_USERNAME }}/videotube-auth:latest
           
             echo 'Starting Upload Service...'

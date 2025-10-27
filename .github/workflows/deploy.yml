@@ -269,11 +269,16 @@ jobs:
           ZONE="${{ env.REGION }}-a"
           EXTERNAL_IP=$(gcloud compute instances describe $VM_NAME --zone=$ZONE --format='get(networkInterfaces[0].accessConfigs[0].natIP)')
           
-          AUTH_URL="http://$EXTERNAL_IP:8081"
-          UPLOAD_URL="http://$EXTERNAL_IP:8082"
+          # Use HTTPS with path-based routing
+          BASE_URL="https://$EXTERNAL_IP.nip.io"
+          AUTH_URL="$BASE_URL"
+          UPLOAD_URL="$BASE_URL"
           
+          echo "external_ip=$EXTERNAL_IP" >> $GITHUB_OUTPUT
+          echo "base_url=$BASE_URL" >> $GITHUB_OUTPUT
           echo "auth_url=$AUTH_URL" >> $GITHUB_OUTPUT
           echo "upload_url=$UPLOAD_URL" >> $GITHUB_OUTPUT
+          echo "Base URL: $BASE_URL"
           echo "Auth Service URL: $AUTH_URL"
           echo "Upload Service URL: $UPLOAD_URL"
 
@@ -349,22 +354,18 @@ jobs:
         run: |
           echo "## 🌐 Frontend Deployed!" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### 📱 Access Your App:" >> $GITHUB_STEP_SUMMARY
+          echo "### 📱 Access Your App (HTTPS):" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "Use this URL to access your frontend:" >> $GITHUB_STEP_SUMMARY
+          echo "Frontend URL:" >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
-          echo "http://videotube-frontend-prod.storage.googleapis.com/index.html" >> $GITHUB_STEP_SUMMARY
+          echo "https://storage.googleapis.com/videotube-frontend-prod/index.html" >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "⚠️ **Important**: Always use the URL above (not storage.googleapis.com/bucket-name/...)" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### 🔗 Routes:" >> $GITHUB_STEP_SUMMARY
-          echo "- Home: \`http://videotube-frontend-prod.storage.googleapis.com/index.html\`" >> $GITHUB_STEP_SUMMARY
-          echo "- Auth: \`http://videotube-frontend-prod.storage.googleapis.com/index.html#/Auth\`" >> $GITHUB_STEP_SUMMARY
-          echo "- Upload: \`http://videotube-frontend-prod.storage.googleapis.com/index.html#/Upload\`" >> $GITHUB_STEP_SUMMARY
-          echo "- Profile: \`http://videotube-frontend-prod.storage.googleapis.com/index.html#/profile\`" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### API Endpoints:" >> $GITHUB_STEP_SUMMARY
+          echo "### 🔗 Backend API Endpoints (HTTPS):" >> $GITHUB_STEP_SUMMARY
           echo "- Auth: ${{ steps.service-urls.outputs.auth_url }}" >> $GITHUB_STEP_SUMMARY
           echo "- Upload: ${{ steps.service-urls.outputs.upload_url }}" >> $GITHUB_STEP_SUMMARY
-
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### ✅ Benefits:" >> $GITHUB_STEP_SUMMARY
+          echo "- No mixed content warnings" >> $GITHUB_STEP_SUMMARY
+          echo "- Automatic SSL certificates via Let's Encrypt" >> $GITHUB_STEP_SUMMARY
+          echo "- Single domain with path-based routing" >> $GITHUB_STEP_SUMMARY

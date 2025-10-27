@@ -65,7 +65,7 @@ func SetupRouter(db *gorm.DB, jwtSecret string) *gin.Engine {
 	secureConfig.BrowserXssFilter = true
 	// In the "Security middleware" section
 	secureConfig.ContentSecurityPolicy = "default-src 'self'; img-src 'self' data:;"
-	secureConfig.SSLRedirect = false // Allow HTTP in development
+	secureConfig.SSLRedirect = true // Allow HTTP in development
 	r.Use(secure.New(secureConfig))
 
 	// Initialize dependencies

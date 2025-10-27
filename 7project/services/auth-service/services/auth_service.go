@@ -73,7 +73,7 @@ func (s *authService) SignUp(username, email, password string) (*models.User, er
 	if err := user.SetPassword(password); err != nil {
 		return nil, err
 	}
-
+	//wahala be like bicycle at this point
 	// Generate email verification token
 	user.GenerateEmailVerifyToken()
 

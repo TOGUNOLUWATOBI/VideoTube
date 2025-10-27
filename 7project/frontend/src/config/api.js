@@ -1,7 +1,7 @@
 // API Configuration
 const API_CONFIG = {
-  AUTH_SERVICE_URL: 'http://35.223.255.239:8081',
-  UPLOAD_SERVICE_URL: 'http://35.223.255.239:8082',
+  AUTH_SERVICE_URL: 'https://35.223.255.239.nip.io',
+  UPLOAD_SERVICE_URL: 'https://35.223.255.239.nip.io',
   VIDEO_SERVICE_URL: 'http://localhost:8083', // for future use
 };
 

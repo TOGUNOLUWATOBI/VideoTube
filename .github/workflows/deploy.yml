@@ -55,6 +55,18 @@ jobs:
           cache-from: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/videotube-upload:buildcache
           cache-to: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/videotube-upload:buildcache,mode=max
 
+      - name: Build and push Frontend
+        uses: docker/build-push-action@v5
+        with:
+          context: ./7project/frontend
+          file: ./7project/frontend/Dockerfile
+          push: true
+          tags: |
+            ${{ secrets.DOCKER_USERNAME }}/videotube-frontend:latest
+            ${{ secrets.DOCKER_USERNAME }}/videotube-frontend:${{ github.sha }}
+          cache-from: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/videotube-frontend:buildcache
+          cache-to: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/videotube-frontend:buildcache,mode=max
+
   deploy-to-gcp:
     name: Deploy to Google Cloud Platform
     runs-on: ubuntu-latest
@@ -131,6 +143,12 @@ jobs:
             --target-tags=http-server \
             --description="Allow upload service traffic" \
             --project=dat-515-475115 2>/dev/null || echo "Firewall rule already exists"
+
+          gcloud compute firewall-rules create allow-frontend \
+            --allow=tcp:80 \
+            --target-tags=http-server \
+            --description="Allow frontend traffic" \
+            --project=dat-515-475115 2>/dev/null || echo "Firewall rule already exists"
           
           # Get external IP
           EXTERNAL_IP=$(gcloud compute instances describe $VM_NAME --zone=$ZONE --format='get(networkInterfaces[0].accessConfigs[0].natIP)')
@@ -153,12 +171,13 @@ jobs:
             echo '${{ secrets.DOCKER_PASSWORD }}' | sudo docker login -u ${{ secrets.DOCKER_USERNAME }} --password-stdin
           
             echo 'Stopping old containers...'
-            sudo docker stop videotube-auth videotube-upload 2>/dev/null || true
-            sudo docker rm videotube-auth videotube-upload 2>/dev/null || true
+            sudo docker stop videotube-auth videotube-upload videotube-frontend 2>/dev/null || true
+            sudo docker rm videotube-auth videotube-upload videotube-frontend 2>/dev/null || true
           
             echo 'Pulling latest images from Docker Hub...'
             sudo docker pull ${{ secrets.DOCKER_USERNAME }}/videotube-auth:latest
             sudo docker pull ${{ secrets.DOCKER_USERNAME }}/videotube-upload:latest
+            sudo docker pull ${{ secrets.DOCKER_USERNAME }}/videotube-frontend:latest
           
             echo 'Starting Auth Service...'
             sudo docker run -d \
@@ -184,6 +203,14 @@ jobs:
               -e TRANSCODER_LOCATION=${{ env.REGION }} \
               -e AUTH_SERVICE_URL=http://$EXTERNAL_IP:8081 \
               ${{ secrets.DOCKER_USERNAME }}/videotube-upload:latest
+
+            echo 'Starting Frontend...'
+            sudo docker run -d \
+              --name videotube-frontend \
+              --restart always \
+              -p 80:80 \
+              -e API_BASE_URL=http://$EXTERNAL_IP \
+              ${{ secrets.DOCKER_USERNAME }}/videotube-frontend:latest
           
             echo 'Deployment successful! Services are running.'
             sudo docker ps --filter name=videotube
@@ -204,6 +231,9 @@ jobs:
           echo "Testing Upload Service health check..."
           curl -f http://$EXTERNAL_IP:8082/api/v1/upload/healthz || echo "⚠️ Upload service not responding yet"
 
+          echo "Testing Frontend health check..."
+          curl -f http://$EXTERNAL_IP/ || echo "⚠️ Frontend not responding yet"
+
       - name: Deployment Summary
         env:
           EXTERNAL_IP: ${{ steps.vm-setup.outputs.external_ip }}
@@ -211,6 +241,7 @@ jobs:
           echo "## 🚀 Deployment Successful!" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### Service URLs:" >> $GITHUB_STEP_SUMMARY
+          echo "- **Frontend**: http://$EXTERNAL_IP" >> $GITHUB_STEP_SUMMARY
           echo "- **Auth Service**: http://$EXTERNAL_IP:8081" >> $GITHUB_STEP_SUMMARY
           echo "- **Auth Service Swagger**: http://$EXTERNAL_IP:8081/swagger/index.html" >> $GITHUB_STEP_SUMMARY
           echo "- **Upload Service**: http://$EXTERNAL_IP:8082" >> $GITHUB_STEP_SUMMARY
@@ -223,7 +254,7 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### Next Steps:" >> $GITHUB_STEP_SUMMARY
           echo "1. Update OAuth redirect URLs to use: http://$EXTERNAL_IP:8081" >> $GITHUB_STEP_SUMMARY
-          echo "2. Update frontend API configuration" >> $GITHUB_STEP_SUMMARY
+          echo "2. Update frontend API configuration to use http://$EXTERNAL_IP" >> $GITHUB_STEP_SUMMARY
           echo "3. Consider setting up a domain name and SSL certificate" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### SSH Access:" >> $GITHUB_STEP_SUMMARY
@@ -241,17 +272,6 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'npm'
-          cache-dependency-path: 7project/frontend/package-lock.json
-
-      - name: Install dependencies
-        working-directory: 7project/frontend
-        run: npm ci
-
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v2
         with:
@@ -266,104 +286,16 @@ jobs:
           VM_NAME="videotube-services"
           ZONE="${{ env.REGION }}-a"
           EXTERNAL_IP=$(gcloud compute instances describe $VM_NAME --zone=$ZONE --format='get(networkInterfaces[0].accessConfigs[0].natIP)')
-          
-          # Use HTTPS with path-based routing
-          BASE_URL="https://$EXTERNAL_IP.nip.io"
-          AUTH_URL="$BASE_URL"
-          UPLOAD_URL="$BASE_URL"
-          
           echo "external_ip=$EXTERNAL_IP" >> $GITHUB_OUTPUT
-          echo "base_url=$BASE_URL" >> $GITHUB_OUTPUT
-          echo "auth_url=$AUTH_URL" >> $GITHUB_OUTPUT
-          echo "upload_url=$UPLOAD_URL" >> $GITHUB_OUTPUT
-          echo "Base URL: $BASE_URL"
-          echo "Auth Service URL: $AUTH_URL"
-          echo "Upload Service URL: $UPLOAD_URL"
-
-      - name: Update API Configuration
-        working-directory: 7project/frontend/src/config
-        run: |
-          cat > api.js << EOF
-          // API Configuration - Auto-generated by GitHub Actions
-          const API_CONFIG = {
-            AUTH_SERVICE_URL: '${{ steps.service-urls.outputs.auth_url }}',
-            UPLOAD_SERVICE_URL: '${{ steps.service-urls.outputs.upload_url }}',
-            VIDEO_SERVICE_URL: 'http://localhost:8083', // Update when video service is deployed
-          };
-
-          // API endpoints
-          export const API_ENDPOINTS = {
-            AUTH: {
-              LOGIN: \`\${API_CONFIG.AUTH_SERVICE_URL}/api/v1/auth/login\`,
-              SIGNUP: \`\${API_CONFIG.AUTH_SERVICE_URL}/api/v1/auth/signup\`,
-              PROFILE: \`\${API_CONFIG.AUTH_SERVICE_URL}/api/v1/auth/profile\`,
-              VERIFY_EMAIL: \`\${API_CONFIG.AUTH_SERVICE_URL}/api/v1/auth/verify-email\`,
-              FORGOT_PASSWORD: \`\${API_CONFIG.AUTH_SERVICE_URL}/api/v1/auth/forgot-password\`,
-              RESET_PASSWORD: \`\${API_CONFIG.AUTH_SERVICE_URL}/api/v1/auth/reset-password\`,
-              REFRESH: \`\${API_CONFIG.AUTH_SERVICE_URL}/api/v1/auth/refresh\`,
-              GOOGLE_LOGIN: \`\${API_CONFIG.AUTH_SERVICE_URL}/api/v1/auth/google/login\`,
-              GOOGLE_CALLBACK: \`\${API_CONFIG.AUTH_SERVICE_URL}/api/v1/auth/google/callback\`,
-              MICROSOFT_LOGIN: \`\${API_CONFIG.AUTH_SERVICE_URL}/api/v1/auth/microsoft/login\`,
-              MICROSOFT_CALLBACK: \`\${API_CONFIG.AUTH_SERVICE_URL}/api/v1/auth/microsoft/callback\`,
-            },
-          
-            UPLOAD: {
-              VIDEO: \`\${API_CONFIG.UPLOAD_SERVICE_URL}/api/v1/upload/video\`,
-              VIDEOS: \`\${API_CONFIG.UPLOAD_SERVICE_URL}/api/v1/upload/videos\`,
-              VIDEO_BY_ID: (id) => \`\${API_CONFIG.UPLOAD_SERVICE_URL}/api/v1/upload/video/\${id}\`,
-              STREAM_URLS: (id) => \`\${API_CONFIG.UPLOAD_SERVICE_URL}/api/v1/upload/video/\${id}/stream-urls\`,
-              DELETE_VIDEO: (id) => \`\${API_CONFIG.UPLOAD_SERVICE_URL}/api/v1/upload/video/\${id}\`,
-            },
-          };
-
-          export default API_CONFIG;
-          EOF
-
-      - name: Build Frontend
-        working-directory: 7project/frontend
-        run: npm run build
-
-      - name: Verify Build Output
-        working-directory: 7project/frontend
-        run: |
-          echo "Checking dist directory contents..."
-          ls -la dist/
-          if [ ! -f "dist/index.html" ]; then
-            echo "ERROR: dist/index.html not found!"
-            exit 1
-          fi
-          echo "✓ Build successful, index.html exists"
-
-      - name: Deploy to Cloud Storage
-        run: |
-          # Create bucket if it doesn't exist
-          gsutil mb -p ${{ env.PROJECT_ID }} -l ${{ env.REGION }} gs://videotube-frontend-prod 2>/dev/null || echo "Bucket already exists"
-          
-          # Upload files
-          gsutil -m rsync -r -d 7project/frontend/dist gs://videotube-frontend-prod
-          
-          # Make bucket publicly readable
-          gsutil iam ch allUsers:objectViewer gs://videotube-frontend-prod
-          
-          # Set up website configuration
-          gsutil web set -m index.html -e index.html gs://videotube-frontend-prod
+          echo "Frontend URL: http://$EXTERNAL_IP"
 
       - name: Frontend Deployment Summary
         run: |
           echo "## 🌐 Frontend Deployed!" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### 📱 Access Your App (HTTPS):" >> $GITHUB_STEP_SUMMARY
+          echo "### 📱 Access Your App:" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "Frontend URL:" >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
-          echo "https://storage.googleapis.com/videotube-frontend-prod/index.html" >> $GITHUB_STEP_SUMMARY
+          echo "http://${{ steps.service-urls.outputs.external_ip }}" >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### 🔗 Backend API Endpoints (HTTPS):" >> $GITHUB_STEP_SUMMARY
-          echo "- Auth: ${{ steps.service-urls.outputs.auth_url }}" >> $GITHUB_STEP_SUMMARY
-          echo "- Upload: ${{ steps.service-urls.outputs.upload_url }}" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### ✅ Benefits:" >> $GITHUB_STEP_SUMMARY
-          echo "- No mixed content warnings" >> $GITHUB_STEP_SUMMARY
-          echo "- Automatic SSL certificates via Let's Encrypt" >> $GITHUB_STEP_SUMMARY
-          echo "- Single domain with path-based routing" >> $GITHUB_STEP_SUMMARY

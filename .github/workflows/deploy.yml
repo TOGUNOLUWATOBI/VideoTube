@@ -204,16 +204,65 @@ jobs:
               -e AUTH_SERVICE_URL=http://$EXTERNAL_IP:8081 \
               ${{ secrets.DOCKER_USERNAME }}/videotube-upload:latest
 
-            echo 'Starting Frontend...'
+            echo 'Starting Frontend on port 3000 (Caddy will proxy from port 80)...'
             sudo docker run -d \
               --name videotube-frontend \
               --restart always \
-              -p 80:80 \
+              -p 3000:80 \
               -e API_BASE_URL=http://$EXTERNAL_IP \
               ${{ secrets.DOCKER_USERNAME }}/videotube-frontend:latest
           
             echo 'Deployment successful! Services are running.'
             sudo docker ps --filter name=videotube
+          "
+
+      - name: Configure Caddy
+        env:
+          VM_NAME: ${{ steps.vm-setup.outputs.vm_name }}
+          ZONE: ${{ steps.vm-setup.outputs.zone }}
+          EXTERNAL_IP: ${{ steps.vm-setup.outputs.external_ip }}
+        run: |
+          # Install and configure Caddy
+          gcloud compute ssh $VM_NAME --zone=$ZONE --command="
+            # Install Caddy if not already installed
+            if ! command -v caddy &> /dev/null; then
+              echo 'Installing Caddy...'
+              sudo apt install -y debian-keyring debian-archive-keyring apt-transport-https curl
+              curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+              curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list
+              sudo apt update
+              sudo apt install -y caddy
+            fi
+
+            echo 'Configuring Caddyfile...'
+            sudo tee /etc/caddy/Caddyfile > /dev/null <<'EOF'
+$EXTERNAL_IP.nip.io {
+    # 🔒 Route Auth Service
+    # Matches /api/v1/auth/* and forwards to port 8081
+    handle /api/v1/auth/* {
+        reverse_proxy localhost:8081
+    }
+
+    # 📤 Route Upload Service
+    # Matches /api/v1/upload/* and forwards to port 8082
+    handle /api/v1/upload/* {
+        reverse_proxy localhost:8082
+    }
+
+    # 🌐 Route Frontend
+    # Forwards all other traffic to the frontend container on port 3000
+    handle {
+        reverse_proxy localhost:3000
+    }
+}
+EOF
+
+            echo 'Reloading Caddy...'
+            sudo systemctl enable caddy
+            sudo systemctl reload caddy || sudo systemctl restart caddy
+
+            echo 'Caddy configuration complete!'
+            sudo systemctl status caddy --no-pager
           "
 
       - name: Wait for Services to Start
@@ -241,21 +290,28 @@ jobs:
           echo "## 🚀 Deployment Successful!" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### Service URLs:" >> $GITHUB_STEP_SUMMARY
-          echo "- **Frontend**: http://$EXTERNAL_IP" >> $GITHUB_STEP_SUMMARY
-          echo "- **Auth Service**: http://$EXTERNAL_IP:8081" >> $GITHUB_STEP_SUMMARY
+          echo "- **Frontend**: http://$EXTERNAL_IP.nip.io" >> $GITHUB_STEP_SUMMARY
+          echo "- **Auth Service**: http://$EXTERNAL_IP.nip.io/api/v1/auth" >> $GITHUB_STEP_SUMMARY
           echo "- **Auth Service Swagger**: http://$EXTERNAL_IP:8081/swagger/index.html" >> $GITHUB_STEP_SUMMARY
-          echo "- **Upload Service**: http://$EXTERNAL_IP:8082" >> $GITHUB_STEP_SUMMARY
+          echo "- **Upload Service**: http://$EXTERNAL_IP.nip.io/api/v1/upload" >> $GITHUB_STEP_SUMMARY
           echo "- **Upload Service Swagger**: http://$EXTERNAL_IP:8082/swagger/index.html" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 🎯 Main URL (via Caddy):" >> $GITHUB_STEP_SUMMARY
+          echo "http://$EXTERNAL_IP.nip.io" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### VM Details:" >> $GITHUB_STEP_SUMMARY
           echo "- **Instance Name**: ${{ steps.vm-setup.outputs.vm_name }}" >> $GITHUB_STEP_SUMMARY
           echo "- **Zone**: ${{ steps.vm-setup.outputs.zone }}" >> $GITHUB_STEP_SUMMARY
           echo "- **External IP**: $EXTERNAL_IP" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Port Mapping:" >> $GITHUB_STEP_SUMMARY
+          echo "- Frontend: Container port 80 → Host port 3000 → Caddy proxies from port 80" >> $GITHUB_STEP_SUMMARY
+          echo "- Auth: Container port 8081 → Host port 8081 → Caddy proxies /api/v1/auth/*" >> $GITHUB_STEP_SUMMARY
+          echo "- Upload: Container port 8082 → Host port 8082 → Caddy proxies /api/v1/upload/*" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
           echo "### Next Steps:" >> $GITHUB_STEP_SUMMARY
-          echo "1. Update OAuth redirect URLs to use: http://$EXTERNAL_IP:8081" >> $GITHUB_STEP_SUMMARY
-          echo "2. Update frontend API configuration to use http://$EXTERNAL_IP" >> $GITHUB_STEP_SUMMARY
-          echo "3. Consider setting up a domain name and SSL certificate" >> $GITHUB_STEP_SUMMARY
+          echo "1. Update OAuth redirect URLs to use: http://$EXTERNAL_IP.nip.io/oauth-callback" >> $GITHUB_STEP_SUMMARY
+          echo "2. All services are now accessible through Caddy reverse proxy" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### SSH Access:" >> $GITHUB_STEP_SUMMARY
           echo "\`\`\`bash" >> $GITHUB_STEP_SUMMARY

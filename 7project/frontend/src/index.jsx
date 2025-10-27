@@ -9,6 +9,7 @@ import Upload from './upload.jsx'
 import Video from './video.jsx'
 import OAuthCallback from './oauth-callback.jsx'
 import Profile from './profile.jsx'
+import Login from './auth' // Import the login component
 import { authUtils } from './utils/auth.js'
 
 export default function Index() {
@@ -59,7 +60,7 @@ export default function Index() {
 
   return (
     <Routes>
-      {/* Home page */}
+      <Route path="/login" element={<Login />} />
       <Route
         path="/"
         element={

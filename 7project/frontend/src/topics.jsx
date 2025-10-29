@@ -172,7 +172,7 @@ function TopicSection({ title, messages, onJoinDiscord }) {
           ))
         ) : (
           <div className="empty-state">
-            <p>Aucun message pour le moment.</p>
+            <p>no message for the moment.</p>
           </div>
         )}
       </div>

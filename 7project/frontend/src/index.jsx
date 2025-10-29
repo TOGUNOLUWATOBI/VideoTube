@@ -7,9 +7,11 @@ import { Routes, Route, useNavigate } from 'react-router-dom'
 import Auth from './auth.jsx'
 import Upload from './upload.jsx'
 import Video from './video.jsx'
+import Topics from './topics.jsx'
 import OAuthCallback from './oauth-callback.jsx'
 import Profile from './profile.jsx'
 import { authUtils } from './utils/auth.js'
+
 
 export default function Index() {
   const navigate = useNavigate()
@@ -106,6 +108,9 @@ export default function Index() {
                   <button onClick={() => navigate('/Upload')} className="button_upload">
                     <div className="text-wrapper">Upload</div>
                   </button>
+                  <button onClick={() => navigate('/topics')} className="button_upload">
+    <div className="text-wrapper">Topics</div>
+  </button>
                 </div>
               </div>
             </div>
@@ -190,6 +195,7 @@ export default function Index() {
 
       {/* Profile page */}
       <Route path="/profile" element={<Profile />} />
+      <Route path="/topics" element={<Topics />} />
     </Routes>
   );
 }

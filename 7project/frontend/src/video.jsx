@@ -69,12 +69,24 @@ export default function VideoPlayerPage() {
     }
 
     try {
-      const response = await authUtils.authenticatedFetch(
-        API_ENDPOINTS.UPLOAD.STREAM_URLS(video.id),
-        { method: "GET" }
-      );
+      const isAuthenticated = authUtils.isAuthenticated();
+
+      let response;
+      if (isAuthenticated) {
+        // Use authenticated fetch for better error handling
+        response = await authUtils.authenticatedFetch(
+          API_ENDPOINTS.UPLOAD.STREAM_URLS(video.id),
+          { method: "GET" }
+        );
+      } else {
+        // For unauthenticated users, use regular fetch (works for public videos)
+        response = await fetch(API_ENDPOINTS.UPLOAD.STREAM_URLS(video.id));
+      }
 
       if (!response.ok) {
+        if (response.status === 403) {
+          throw new Error("This is a private video. Please log in to view it.");
+        }
         throw new Error("Failed to get video URLs");
       }
 

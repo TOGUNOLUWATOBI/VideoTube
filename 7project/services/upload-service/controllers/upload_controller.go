@@ -331,11 +331,10 @@ func (uc *UploadController) GetPublicVideos(c *gin.Context) {
 // @Description Get fresh signed URLs for streaming all quality versions of a video
 // @Tags Upload
 // @Produce json
-// @Security BearerAuth
 // @Param id path string true "Video ID"
 // @Success 200 {object} map[string]interface{}
 // @Failure 400 {object} map[string]string
-// @Failure 401 {object} map[string]string
+// @Failure 403 {object} map[string]string
 // @Failure 404 {object} map[string]string
 // @Failure 500 {object} map[string]string
 // @Router /api/v1/upload/video/{id}/stream-urls [get]
@@ -346,17 +345,13 @@ func (uc *UploadController) GetVideoStreamURLs(c *gin.Context) {
 		return
 	}
 
-	// Get user ID from middleware
-	userID, exists := c.Get("user_id")
-	if !exists {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "User ID not found"})
-		return
-	}
-
-	userIDStr, ok := userID.(string)
-	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid user ID"})
-		return
+	// Try to get user ID from middleware (optional)
+	userID, _ := c.Get("user_id")
+	userIDStr := ""
+	if userID != nil {
+		if uid, ok := userID.(string); ok {
+			userIDStr = uid
+		}
 	}
 
 	// Get video with transcode job
@@ -366,9 +361,12 @@ func (uc *UploadController) GetVideoStreamURLs(c *gin.Context) {
 		return
 	}
 
-	// Verify access: owner can access all their videos, others can only access public videos
-	if video.UserID != userIDStr && !video.IsPublic {
-		c.JSON(http.StatusForbidden, gin.H{"error": "You don't have access to this private video"})
+	// Check access permissions
+	isOwner := userIDStr != "" && video.UserID == userIDStr
+
+	// If video is private and user is not the owner, deny access
+	if !video.IsPublic && !isOwner {
+		c.JSON(http.StatusForbidden, gin.H{"error": "This is a private video. You don't have access."})
 		return
 	}
 
@@ -394,6 +392,7 @@ func (uc *UploadController) GetVideoStreamURLs(c *gin.Context) {
 		"video_id":   videoID,
 		"title":      video.Title,
 		"status":     video.Status,
+		"is_public":  video.IsPublic,
 		"urls":       urls,
 		"expires_in": "24 hours",
 	}

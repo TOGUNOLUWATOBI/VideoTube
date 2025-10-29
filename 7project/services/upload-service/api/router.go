@@ -75,6 +75,7 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 	// Public routes
 	api.GET("/healthz", uploadController.HealthCheck)
 	api.GET("/public-videos", uploadController.GetPublicVideos)
+	api.GET("/video/:id/stream-urls", uploadController.GetVideoStreamURLs)
 
 	// Protected routes (require authentication)
 	protected := api.Group("/")
@@ -83,7 +84,6 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 		// Video upload and management
 		protected.POST("/video", uploadController.UploadVideo)
 		protected.GET("/video/:id", uploadController.GetVideo)
-		protected.GET("/video/:id/stream-urls", uploadController.GetVideoStreamURLs)
 		protected.GET("/videos", uploadController.GetUserVideos)
 		protected.DELETE("/video/:id", uploadController.DeleteVideo)
 	}

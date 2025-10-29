@@ -66,9 +66,17 @@ func (uc *UploadController) UploadVideo(c *gin.Context) {
 		return
 	}
 
-	// Default to public if not specified
-	isPublic := true
-	if req.IsPublic != nil {
+	// Parse is_public from form - handle it explicitly
+	isPublic := true // Default to public
+	if isPublicStr := c.PostForm("is_public"); isPublicStr != "" {
+		// Convert string to boolean
+		if isPublicStr == "false" || isPublicStr == "0" {
+			isPublic = false
+		} else if isPublicStr == "true" || isPublicStr == "1" {
+			isPublic = true
+		}
+	} else if req.IsPublic != nil {
+		// Fallback to the struct field if form parsing worked
 		isPublic = *req.IsPublic
 	}
 

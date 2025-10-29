@@ -147,22 +147,21 @@ func (s *jobPollerService) processJobCompletion(ctx context.Context, job *models
 	}
 
 	if job.Status == models.TranscodeJobStatusSucceeded {
-		log.Printf("Job %s succeeded, generating URLs for video %s", job.GoogleJobName, video.ID)
+		log.Printf("Job %s succeeded, storing GCS paths for video %s", job.GoogleJobName, video.ID)
 
-		// Generate signed URLs for the transcoded files
-		urls, err := s.generateTranscodedURLs(ctx, job)
-		if err != nil {
-			log.Printf("Warning: failed to generate signed URLs: %v", err)
-			// Still update job with GCS paths even if signed URLs fail
-		} else {
-			job.URLs = *urls
-			if err := s.transcodeRepo.Update(job); err != nil {
-				return fmt.Errorf("failed to update job URLs: %w", err)
-			}
+		// Store GCS paths (not signed URLs - they expire!)
+		// Signed URLs will be generated on-demand when users request them
+		urls := s.generateGCSPaths(job.VideoID)
+		job.URLs = urls
+
+		if err := s.transcodeRepo.Update(job); err != nil {
+			return fmt.Errorf("failed to update job URLs: %w", err)
 		}
 
 		// Update video status to ready
 		video.Status = models.VideoStatusReady
+		// Store thumbnail path (can generate signed URL later)
+		video.ThumbnailURL = urls.Thumbnail
 		log.Printf("Video %s is now ready with transcoded files", video.ID)
 	} else {
 		// Job failed
@@ -174,41 +173,16 @@ func (s *jobPollerService) processJobCompletion(ctx context.Context, job *models
 	return s.videoRepo.Update(video)
 }
 
-func (s *jobPollerService) generateTranscodedURLs(ctx context.Context, job *models.TranscodeJob) (*models.TranscodedURLs, error) {
-	// The files are in: gs://bucket/transcoded/VIDEO_ID/video_1080p.mp4 etc.
-	basePath := fmt.Sprintf("transcoded/%s", job.VideoID)
+// generateGCSPaths stores the GCS paths (not signed URLs)
+// Signed URLs are generated on-demand when users request to watch
+func (s *jobPollerService) generateGCSPaths(videoID string) models.TranscodedURLs {
+	basePath := fmt.Sprintf("transcoded/%s", videoID)
 
-	urls := &models.TranscodedURLs{}
-
-	// Generate signed URLs (24 hour expiration)
-	expiration := 24 * time.Hour
-
-	// Try to generate signed URL for each quality
-	// If it fails, just use the GCS path
-	if url, err := s.storageService.GetSignedURL(ctx, fmt.Sprintf("%s/video_1080p.mp4", basePath), expiration); err == nil {
-		urls.HD1080 = url
-	} else {
-		urls.HD1080 = fmt.Sprintf("gs://bucket/%s/video_1080p.mp4", basePath)
-		log.Printf("Using GCS path for 1080p: %v", err)
+	return models.TranscodedURLs{
+		HD1080:    fmt.Sprintf("%s/video_1080p.mp4", basePath),
+		HD720:     fmt.Sprintf("%s/video_720p.mp4", basePath),
+		SD480:     fmt.Sprintf("%s/video_480p.mp4", basePath),
+		SD360:     fmt.Sprintf("%s/video_360p.mp4", basePath),
+		Thumbnail: fmt.Sprintf("%s/thumbnail0000000000.jpeg", basePath), // Google Transcoder adds timestamp suffix
 	}
-
-	if url, err := s.storageService.GetSignedURL(ctx, fmt.Sprintf("%s/video_720p.mp4", basePath), expiration); err == nil {
-		urls.HD720 = url
-	} else {
-		urls.HD720 = fmt.Sprintf("gs://bucket/%s/video_720p.mp4", basePath)
-	}
-
-	if url, err := s.storageService.GetSignedURL(ctx, fmt.Sprintf("%s/video_480p.mp4", basePath), expiration); err == nil {
-		urls.SD480 = url
-	} else {
-		urls.SD480 = fmt.Sprintf("gs://bucket/%s/video_480p.mp4", basePath)
-	}
-
-	if url, err := s.storageService.GetSignedURL(ctx, fmt.Sprintf("%s/video_360p.mp4", basePath), expiration); err == nil {
-		urls.SD360 = url
-	} else {
-		urls.SD360 = fmt.Sprintf("gs://bucket/%s/video_360p.mp4", basePath)
-	}
-
-	return urls, nil
 }

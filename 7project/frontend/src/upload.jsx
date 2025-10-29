@@ -9,7 +9,9 @@ export default function Upload() {
   const [isDragging, setIsDragging] = useState(false);
   const [file, setFile] = useState(null);
   const [title, setTitle] = useState("");
+  const [isPublic, setIsPublic] = useState(true);
   const [uploadStatus, setUploadStatus] = useState("");
+  const [isUploading, setIsUploading] = useState(false);
 
   const preventDefault = (e) => {
     e.preventDefault();
@@ -74,8 +76,10 @@ export default function Upload() {
     const formData = new FormData();
     formData.append("file", file);
     formData.append("title", title);
+    formData.append("is_public", isPublic.toString()); // Explicitly convert boolean to string
 
     try {
+      setIsUploading(true);
       setUploadStatus("Uploading...");
 
       const response = await authUtils.authenticatedFetch(API_ENDPOINTS.UPLOAD.VIDEO, {
@@ -94,13 +98,16 @@ export default function Upload() {
       }
 
       const data = await response.json();
-      setUploadStatus(`Upload succeeded! Video ID: ${data.video_id}`);
+      setUploadStatus(`Upload succeeded! Video ID: ${data.id}`);
       setFile(null);
       setTitle("");
+      setIsPublic(true);
     } catch (error) {
       setUploadStatus(`Error: ${error.message}`);
+    } finally {
+      setIsUploading(false);
     }
-  }, [file, title, navigate]);
+  }, [file, title, isPublic, navigate]);
 
   return (
     <div className="upload">
@@ -131,17 +138,46 @@ export default function Upload() {
               placeholder="Give your video an awesome title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
+              disabled={isUploading}
             />
+          </div>
+
+          {/* Privacy toggle */}
+          <div className="title-input-container">
+            <label>Privacy</label>
+            <div className="privacy-toggle">
+              <label className="toggle-option">
+                <input
+                  type="radio"
+                  name="privacy"
+                  checked={isPublic}
+                  onChange={() => setIsPublic(true)}
+                  disabled={isUploading}
+                />
+                <span>🌍 Public - Everyone can see this video</span>
+              </label>
+              <label className="toggle-option">
+                <input
+                  type="radio"
+                  name="privacy"
+                  checked={!isPublic}
+                  onChange={() => setIsPublic(false)}
+                  disabled={isUploading}
+                />
+                <span>🔒 Private - Only you can see this video</span>
+              </label>
+            </div>
           </div>
 
           {/* Drop zone */}
           <div
-            className={`rectangle ${isDragging ? "dragging" : ""}`}
-            onDragEnter={handleDragEnter}
-            onDragOver={handleDragEnter}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
-            onClick={() => document.getElementById("file-input").click()}
+            className={`rectangle ${isDragging ? "dragging" : ""} ${isUploading ? "disabled" : ""}`}
+            onDragEnter={isUploading ? undefined : handleDragEnter}
+            onDragOver={isUploading ? undefined : handleDragEnter}
+            onDragLeave={isUploading ? undefined : handleDragLeave}
+            onDrop={isUploading ? undefined : handleDrop}
+            onClick={isUploading ? undefined : () => document.getElementById("file-input").click()}
+            style={{ cursor: isUploading ? "not-allowed" : "pointer", opacity: isUploading ? 0.6 : 1 }}
           >
             <input
               type="file"
@@ -149,6 +185,7 @@ export default function Upload() {
               accept="video/mp4,video/quicktime,video/x-msvideo"
               onChange={handleFileChange}
               style={{ display: "none" }}
+              disabled={isUploading}
             />
             <div className="upload-icon">📁</div>
             <div className="upload-text">
@@ -159,10 +196,25 @@ export default function Upload() {
             </div>
           </div>
 
-          {/* Upload button */}
+          {/* Upload button with loader */}
           {file && (
-            <button onClick={handleUpload} className="upload-button">
-              Upload Video
+            <button
+              onClick={handleUpload}
+              className="upload-button"
+              disabled={isUploading}
+              style={{
+                cursor: isUploading ? "not-allowed" : "pointer",
+                opacity: isUploading ? 0.7 : 1
+              }}
+            >
+              {isUploading ? (
+                <>
+                  <span className="spinner"></span>
+                  <span style={{ marginLeft: "10px" }}>Uploading...</span>
+                </>
+              ) : (
+                "Upload Video"
+              )}
             </button>
           )}
 

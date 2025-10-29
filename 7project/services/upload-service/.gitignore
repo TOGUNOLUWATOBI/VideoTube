@@ -1,4 +1,35 @@
-# ...existing code...
-# Ignore local secrets (service account keys, etc.)
-secrets/
+# Environment variables with secrets
+.env
+
+# Service account keys
+*.json
+!go.json
+
+# Binary
+upload-service
+
+# Go
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+go.work
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Uploaded files (local testing)
+uploads/
+temp/
 

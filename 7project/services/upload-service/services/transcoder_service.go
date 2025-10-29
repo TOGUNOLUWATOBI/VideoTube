@@ -4,11 +4,13 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
 	"strings"
 
 	transcoder "cloud.google.com/go/video/transcoder/apiv1"
 	"cloud.google.com/go/video/transcoder/apiv1/transcoderpb"
 	"google.golang.org/api/option"
+	"google.golang.org/protobuf/types/known/durationpb"
 	"upload/models"
 )
 
@@ -29,7 +31,21 @@ type transcoderService struct {
 // NewTranscoderService creates a new transcoder service
 func NewTranscoderService(projectID, location, credentialsPath string) (TranscoderService, error) {
 	ctx := context.Background()
-	client, err := transcoder.NewClient(ctx, option.WithCredentialsFile(credentialsPath))
+
+	var client *transcoder.Client
+	var err error
+
+	// Check if service account key JSON is provided as environment variable
+	serviceAccountJSON := os.Getenv("GOOGLE_APPLICATION_CREDENTIALS_JSON")
+	if serviceAccountJSON != "" {
+		// Use credentials from environment variable
+		credsJSON := []byte(serviceAccountJSON)
+		client, err = transcoder.NewClient(ctx, option.WithCredentialsJSON(credsJSON))
+	} else {
+		// Use application default credentials (for local development with gcloud auth)
+		client, err = transcoder.NewClient(ctx)
+	}
+
 	if err != nil {
 		return nil, fmt.Errorf("failed to create transcoder client: %w", err)
 	}
@@ -159,6 +175,18 @@ func (s *transcoderService) CreateTranscodeJob(ctx context.Context, video *model
 							Container:         "mp4",
 							ElementaryStreams: []string{"video-stream-360p", "audio-stream"},
 							FileName:          "video_360p.mp4",
+						},
+					},
+					SpriteSheets: []*transcoderpb.SpriteSheet{
+						{
+							FilePrefix:         "thumbnail", // This will output a file named 'thumbnail0000000000.jpeg'
+							SpriteWidthPixels:  1280,
+							SpriteHeightPixels: 720,
+							ExtractionStrategy: &transcoderpb.SpriteSheet_TotalCount{
+								TotalCount: 1, // We only want one high-quality thumbnail
+							},
+							// Optional: Grab from 1 second in to avoid black start frames
+							StartTimeOffset: &durationpb.Duration{Seconds: 1},
 						},
 					},
 				},

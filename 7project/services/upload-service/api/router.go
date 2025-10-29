@@ -23,7 +23,15 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 
 	// CORS configuration
 	corsConfig := cors.DefaultConfig()
-	corsConfig.AllowOrigins = []string{"http://localhost:3000", "http://localhost:5173", "http://localhost:8080"}
+	corsConfig.AllowOrigins = []string{
+		"http://localhost:3000",
+		"http://localhost:5173",
+		"http://localhost:8080",
+		"https://storage.googleapis.com",
+		"https://storage.cloud.google.com",
+		"https://videotube-frontend-prod.storage.googleapis.com",
+		"http://videotube-frontend-prod.storage.googleapis.com",
+	}
 	corsConfig.AllowCredentials = true
 	corsConfig.AllowHeaders = []string{"Origin", "Content-Length", "Content-Type", "Authorization"}
 	corsConfig.AllowMethods = []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"}
@@ -35,7 +43,7 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 	secureConfig.ContentTypeNosniff = true
 	secureConfig.BrowserXssFilter = true
 	secureConfig.ContentSecurityPolicy = "default-src 'self'"
-	secureConfig.SSLRedirect = false // Allow HTTP in development
+	secureConfig.SSLRedirect = false // Disable HTTPS redirect to allow HTTP
 	r.Use(secure.New(secureConfig))
 
 	// Set max multipart memory (for file uploads)
@@ -51,7 +59,7 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 		panic("Failed to initialize storage service: " + err.Error())
 	}
 
-	transcoderService, err := services.NewTranscoderService(cfg.GoogleProjectID, cfg.TranscoderLocation, cfg.GoogleCredentialsPath)
+	transcoderService, err := services.NewTranscoderService(cfg.GoogleProjectID, cfg.TranscoderLocation, "")
 	if err != nil {
 		panic("Failed to initialize transcoder service: " + err.Error())
 	}
@@ -66,6 +74,8 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 
 	// Public routes
 	api.GET("/healthz", uploadController.HealthCheck)
+	api.GET("/public-videos", uploadController.GetPublicVideos)
+	api.GET("/video/:id/stream-urls", uploadController.GetVideoStreamURLs)
 
 	// Protected routes (require authentication)
 	protected := api.Group("/")
@@ -74,7 +84,6 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 		// Video upload and management
 		protected.POST("/video", uploadController.UploadVideo)
 		protected.GET("/video/:id", uploadController.GetVideo)
-		protected.GET("/video/:id/stream-urls", uploadController.GetVideoStreamURLs)
 		protected.GET("/videos", uploadController.GetUserVideos)
 		protected.DELETE("/video/:id", uploadController.DeleteVideo)
 	}

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"auth/secrets"
 	"errors"
 	"os"
 )
@@ -29,40 +30,51 @@ type Config struct {
 	FrontendURL string
 }
 
-// Load reads configuration from environment variables.
+// Load reads configuration from Secret Manager (GCP) or environment variables (local).
+// Priority: 1. GCP Secret Manager, 2. Environment Variable, 3. Default Value
 func Load() (*Config, error) {
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8081" // Default port for auth service
+	port := getEnvWithDefault("PORT", "8081")
+
+	// Required secrets - will fail if not found
+	databaseURL := secrets.GetSecret("auth-database-url", "DATABASE_URL", "")
+	if databaseURL == "" {
+		return nil, errors.New("DATABASE_URL not found in Secret Manager or environment")
 	}
 
-	dbURL := os.Getenv("DATABASE_URL")
-	if dbURL == "" {
-		return nil, errors.New("DATABASE_URL environment variable is not set")
-	}
-
-	jwtSecret := os.Getenv("JWT_SECRET")
+	jwtSecret := secrets.GetSecret("jwt-secret", "JWT_SECRET", "")
 	if jwtSecret == "" {
-		return nil, errors.New("JWT_SECRET environment variable is not set")
+		return nil, errors.New("JWT_SECRET not found in Secret Manager or environment")
 	}
+
+	// OAuth secrets - optional for local development
+	googleClientID := secrets.GetSecret("google-client-id", "GOOGLE_CLIENT_ID", "")
+	googleClientSecret := secrets.GetSecret("google-client-secret", "GOOGLE_CLIENT_SECRET", "")
+	googleRedirectURL := secrets.GetSecret("google-redirect-url", "GOOGLE_REDIRECT_URL", "http://localhost:5173/oauth-callback")
+
+	microsoftClientID := secrets.GetSecret("microsoft-client-id", "MICROSOFT_CLIENT_ID", "")
+	microsoftClientSecret := secrets.GetSecret("microsoft-client-secret", "MICROSOFT_CLIENT_SECRET", "")
+	microsoftRedirectURL := secrets.GetSecret("microsoft-redirect-url", "MICROSOFT_REDIRECT_URL", "http://localhost:5173/oauth-callback")
+
+	// Email secrets - optional
+	sendGridAPIKey := secrets.GetSecret("sendgrid-api-key", "SENDGRID_API_KEY", "")
 
 	return &Config{
 		Port:                  port,
-		DatabaseURL:           dbURL,
+		DatabaseURL:           databaseURL,
 		JWTSecret:             jwtSecret,
-		GoogleClientID:        os.Getenv("GOOGLE_CLIENT_ID"),
-		GoogleClientSecret:    os.Getenv("GOOGLE_CLIENT_SECRET"),
-		GoogleRedirectURL:     os.Getenv("GOOGLE_REDIRECT_URL"),
-		MicrosoftClientID:     os.Getenv("MICROSOFT_CLIENT_ID"),
-		MicrosoftClientSecret: os.Getenv("MICROSOFT_CLIENT_SECRET"),
-		MicrosoftRedirectURL:  os.Getenv("MICROSOFT_REDIRECT_URL"),
+		GoogleClientID:        googleClientID,
+		GoogleClientSecret:    googleClientSecret,
+		GoogleRedirectURL:     googleRedirectURL,
+		MicrosoftClientID:     microsoftClientID,
+		MicrosoftClientSecret: microsoftClientSecret,
+		MicrosoftRedirectURL:  microsoftRedirectURL,
 		SMTPHost:              os.Getenv("SMTP_HOST"),
 		SMTPPort:              os.Getenv("SMTP_PORT"),
 		SMTPUsername:          os.Getenv("SMTP_USERNAME"),
 		SMTPPassword:          os.Getenv("SMTP_PASSWORD"),
 		SMTPFrom:              os.Getenv("SMTP_FROM"),
-		SendGridAPIKey:        os.Getenv("SENDGRID_API_KEY"),
-		SendGridFrom:          os.Getenv("SENDGRID_FROM"),
+		SendGridAPIKey:        sendGridAPIKey,
+		SendGridFrom:          getEnvWithDefault("SENDGRID_FROM", "oltog2574@uis.no"),
 		FrontendURL:           getEnvWithDefault("FRONTEND_URL", "http://localhost:3000"),
 	}, nil
 }

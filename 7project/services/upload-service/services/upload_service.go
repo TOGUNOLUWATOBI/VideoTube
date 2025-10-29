@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"fmt"
+	"log"
 	"mime/multipart"
 	"path/filepath"
 	"strings"
@@ -14,12 +15,16 @@ import (
 )
 
 type UploadService interface {
-	UploadVideo(ctx context.Context, userID string, file *multipart.FileHeader, title, description string) (*models.Video, error)
+	UploadVideo(ctx context.Context, userID string, file *multipart.FileHeader, title, description string, isPublic bool) (*models.Video, error)
 	GetVideo(ctx context.Context, videoID string) (*models.Video, error)
 	GetUserVideos(ctx context.Context, userID string) ([]*models.Video, error)
+	GetPublicVideos(ctx context.Context) ([]*models.Video, error)
+	GetAllVideos(ctx context.Context, userID string) ([]*models.Video, error)
 	DeleteVideo(ctx context.Context, videoID, userID string) error
 	UpdateVideoStatus(ctx context.Context, videoID string, status models.VideoStatus) error
 	GetVideoStreamURLs(ctx context.Context, videoID string) (*models.TranscodedURLs, error)
+	GenerateThumbnailURL(ctx context.Context, video *models.Video) error
+	GenerateThumbnailURLs(ctx context.Context, videos []*models.Video) error
 }
 
 type uploadService struct {
@@ -46,7 +51,7 @@ func NewUploadService(
 	}
 }
 
-func (s *uploadService) UploadVideo(ctx context.Context, userID string, file *multipart.FileHeader, title, description string) (*models.Video, error) {
+func (s *uploadService) UploadVideo(ctx context.Context, userID string, file *multipart.FileHeader, title, description string, isPublic bool) (*models.Video, error) {
 	// Validate file
 	if err := s.validateFile(file); err != nil {
 		return nil, fmt.Errorf("file validation failed: %w", err)
@@ -80,6 +85,7 @@ func (s *uploadService) UploadVideo(ctx context.Context, userID string, file *mu
 		Format:      strings.ToLower(filepath.Ext(file.Filename)[1:]), // Remove the dot
 		CreatedAt:   time.Now(),
 		UpdatedAt:   time.Now(),
+		IsPublic:    isPublic,
 	}
 
 	// Save video to database
@@ -101,6 +107,14 @@ func (s *uploadService) GetVideo(ctx context.Context, videoID string) (*models.V
 
 func (s *uploadService) GetUserVideos(ctx context.Context, userID string) ([]*models.Video, error) {
 	return s.videoRepo.GetByUserID(userID)
+}
+
+func (s *uploadService) GetPublicVideos(ctx context.Context) ([]*models.Video, error) {
+	return s.videoRepo.GetPublicVideos()
+}
+
+func (s *uploadService) GetAllVideos(ctx context.Context, userID string) ([]*models.Video, error) {
+	return s.videoRepo.GetAllPublicAndUserVideos(userID)
 }
 
 func (s *uploadService) DeleteVideo(ctx context.Context, videoID, userID string) error {
@@ -232,39 +246,101 @@ func (s *uploadService) GetVideoStreamURLs(ctx context.Context, videoID string) 
 		return nil, fmt.Errorf("transcode job not found for video")
 	}
 
-	// Generate fresh signed URLs for all qualities (24 hour expiration)
-	basePath := fmt.Sprintf("transcoded/%s", videoID)
+	// Use the stored GCS paths from the transcode job
+	storedURLs := video.TranscodeJob.URLs
+
+	// Generate fresh signed URLs for all available qualities (24 hour expiration)
 	expiration := 24 * time.Hour
+	signedURLs := &models.TranscodedURLs{}
 
-	urls := &models.TranscodedURLs{}
-
-	// Generate signed URL for 1080p
-	if url, err := s.storageService.GetSignedURL(ctx, fmt.Sprintf("%s/video_1080p.mp4", basePath), expiration); err == nil {
-		urls.HD1080 = url
-	} else {
-		return nil, fmt.Errorf("failed to generate 1080p URL: %w", err)
+	// Generate signed URL for each available quality
+	if storedURLs.HD1080 != "" {
+		if url, err := s.storageService.GetSignedURL(ctx, storedURLs.HD1080, expiration); err == nil {
+			signedURLs.HD1080 = url
+		} else {
+			fmt.Printf("Warning: failed to generate 1080p URL: %v\n", err)
+		}
 	}
 
-	// Generate signed URL for 720p
-	if url, err := s.storageService.GetSignedURL(ctx, fmt.Sprintf("%s/video_720p.mp4", basePath), expiration); err == nil {
-		urls.HD720 = url
-	} else {
-		return nil, fmt.Errorf("failed to generate 720p URL: %w", err)
+	if storedURLs.HD720 != "" {
+		if url, err := s.storageService.GetSignedURL(ctx, storedURLs.HD720, expiration); err == nil {
+			signedURLs.HD720 = url
+		} else {
+			fmt.Printf("Warning: failed to generate 720p URL: %v\n", err)
+		}
 	}
 
-	// Generate signed URL for 480p
-	if url, err := s.storageService.GetSignedURL(ctx, fmt.Sprintf("%s/video_480p.mp4", basePath), expiration); err == nil {
-		urls.SD480 = url
-	} else {
-		return nil, fmt.Errorf("failed to generate 480p URL: %w", err)
+	if storedURLs.SD480 != "" {
+		if url, err := s.storageService.GetSignedURL(ctx, storedURLs.SD480, expiration); err == nil {
+			signedURLs.SD480 = url
+		} else {
+			fmt.Printf("Warning: failed to generate 480p URL: %v\n", err)
+		}
 	}
 
-	// Generate signed URL for 360p
-	if url, err := s.storageService.GetSignedURL(ctx, fmt.Sprintf("%s/video_360p.mp4", basePath), expiration); err == nil {
-		urls.SD360 = url
-	} else {
-		return nil, fmt.Errorf("failed to generate 360p URL: %w", err)
+	if storedURLs.SD360 != "" {
+		if url, err := s.storageService.GetSignedURL(ctx, storedURLs.SD360, expiration); err == nil {
+			signedURLs.SD360 = url
+		} else {
+			fmt.Printf("Warning: failed to generate 360p URL: %v\n", err)
+		}
 	}
 
-	return urls, nil
+	if storedURLs.Thumbnail != "" {
+		if url, err := s.storageService.GetSignedURL(ctx, storedURLs.Thumbnail, expiration); err == nil {
+			signedURLs.Thumbnail = url
+		} else {
+			fmt.Printf("Warning: failed to generate thumbnail URL: %v\n", err)
+		}
+	}
+
+	// Ensure at least one quality is available
+	if signedURLs.HD1080 == "" && signedURLs.HD720 == "" &&
+		signedURLs.SD480 == "" && signedURLs.SD360 == "" {
+		return nil, fmt.Errorf("no video streams available for this video")
+	}
+
+	return signedURLs, nil
+}
+
+// GenerateThumbnailURL generates a pre-signed URL for a video's thumbnail with 7-day expiration
+func (s *uploadService) GenerateThumbnailURL(ctx context.Context, video *models.Video) error {
+	if video == nil {
+		return fmt.Errorf("video cannot be nil")
+	}
+
+	// Only generate thumbnail URL if video is ready and has a thumbnail path
+	if video.Status != models.VideoStatusReady || video.ThumbnailURL == "" {
+		return nil // Not an error, just skip
+	}
+
+	// Generate signed URL with 7-day expiration
+	expiration := 7 * 24 * time.Hour
+
+	signedURL, err := s.storageService.GetSignedURL(ctx, video.ThumbnailURL, expiration)
+	if err != nil {
+		log.Printf("Warning: failed to generate thumbnail URL for video %s: %v", video.ID, err)
+		return nil // Don't fail the entire request if thumbnail URL generation fails
+	}
+
+	// Update the video's thumbnail URL with the signed URL
+	video.ThumbnailURL = signedURL
+	return nil
+}
+
+// GenerateThumbnailURLs generates pre-signed URLs for multiple videos' thumbnails with 7-day expiration
+func (s *uploadService) GenerateThumbnailURLs(ctx context.Context, videos []*models.Video) error {
+	if videos == nil {
+		return nil
+	}
+
+	// Generate signed URLs for all videos' thumbnails
+	for _, video := range videos {
+		if err := s.GenerateThumbnailURL(ctx, video); err != nil {
+			// Log error but continue processing other videos
+			log.Printf("Error generating thumbnail URL for video %s: %v", video.ID, err)
+		}
+	}
+
+	return nil
 }

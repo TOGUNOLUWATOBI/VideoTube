@@ -17,24 +17,32 @@ export default function VideoPlayerPage() {
   useEffect(() => {
     const fetchVideos = async () => {
       try {
-        // Check if user is authenticated
-        if (!authUtils.isAuthenticated()) {
-          navigate('/Auth');
-          return;
-        }
+        const isAuthenticated = authUtils.isAuthenticated();
 
-        const response = await authUtils.authenticatedFetch(
-          API_ENDPOINTS.UPLOAD.VIDEOS,
-          { method: "GET" }
-        );
+        let response;
+        if (isAuthenticated) {
+          // If logged in, fetch user's videos (private + public)
+          response = await authUtils.authenticatedFetch(
+            API_ENDPOINTS.UPLOAD.VIDEOS,
+            { method: "GET" }
+          );
 
-        if (!response.ok) {
-          if (response.status === 401) {
-            authUtils.removeToken();
-            navigate('/Auth');
-            return;
+          if (!response.ok) {
+            if (response.status === 401) {
+              authUtils.removeToken();
+              // Fall back to public videos
+              response = await fetch(API_ENDPOINTS.UPLOAD.PUBLIC_VIDEOS);
+            } else {
+              throw new Error("failed to get videos");
+            }
           }
-          throw new Error("failed to get videos");
+        } else {
+          // If not logged in, fetch only public videos
+          response = await fetch(API_ENDPOINTS.UPLOAD.PUBLIC_VIDEOS);
+
+          if (!response.ok) {
+            throw new Error("failed to get public videos");
+          }
         }
 
         const data = await response.json();
@@ -61,12 +69,24 @@ export default function VideoPlayerPage() {
     }
 
     try {
-      const response = await authUtils.authenticatedFetch(
-        API_ENDPOINTS.UPLOAD.STREAM_URLS(video.id),
-        { method: "GET" }
-      );
+      const isAuthenticated = authUtils.isAuthenticated();
+
+      let response;
+      if (isAuthenticated) {
+        // Use authenticated fetch for better error handling
+        response = await authUtils.authenticatedFetch(
+          API_ENDPOINTS.UPLOAD.STREAM_URLS(video.id),
+          { method: "GET" }
+        );
+      } else {
+        // For unauthenticated users, use regular fetch (works for public videos)
+        response = await fetch(API_ENDPOINTS.UPLOAD.STREAM_URLS(video.id));
+      }
 
       if (!response.ok) {
+        if (response.status === 403) {
+          throw new Error("This is a private video. Please log in to view it.");
+        }
         throw new Error("Failed to get video URLs");
       }
 
@@ -96,20 +116,22 @@ export default function VideoPlayerPage() {
       </div>
 
       <div className="content">
-        <h2>Your Videos</h2>
+        <h2>{authUtils.isAuthenticated() ? 'Your Videos' : 'Public Videos'}</h2>
 
         {isLoading ? (
-          <p className="loading">Loading your videos</p>
+          <p className="loading">Loading videos...</p>
         ) : error ? (
           <p className="error-message">{error}</p>
         ) : videos.length === 0 ? (
           <div className="empty-state">
             <div className="empty-state-icon">🎬</div>
             <h3>No videos yet</h3>
-            <p>Start by uploading your first video</p>
-            <button onClick={() => navigate('/Upload')} className="hero-btn">
-              Upload Your First Video
-            </button>
+            <p>{authUtils.isAuthenticated() ? 'Start by uploading your first video' : 'No public videos available yet'}</p>
+            {authUtils.isAuthenticated() && (
+              <button onClick={() => navigate('/Upload')} className="hero-btn">
+                Upload Your First Video
+              </button>
+            )}
           </div>
         ) : (
           <div className="video-container">
@@ -121,11 +143,15 @@ export default function VideoPlayerPage() {
                   className={`video-item ${selectedVideo?.id === video.id ? "selected" : ""}`}
                   onClick={() => handleVideoSelect(video)}
                 >
-                  <strong>{video.title}</strong>
+                  <div>
+                    <strong>{video.title}</strong>
+                    {!video.is_public && <span style={{ marginLeft: '8px', fontSize: '0.9em' }}>🔒</span>}
+                  </div>
                   <span className={`video-status ${video.status}`}>
                     {video.status === 'ready' ? '✓ Ready' :
-                     video.status === 'transcoding' ? '⏳ Transcoding' :
-                     '⏸ Pending'}
+                     video.status === 'processing' ? '⏳ Processing' :
+                     video.status === 'queued' ? '⏸ Queued' :
+                     video.status}
                   </span>
                 </div>
               ))}

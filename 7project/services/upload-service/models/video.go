@@ -33,13 +33,15 @@ const (
 
 // Video represents a video file and its metadata
 type Video struct {
-	ID          string      `gorm:"type:uuid;primary_key;default:gen_random_uuid()" json:"id"`
-	UserID      string      `gorm:"type:uuid;not null;index" json:"user_id"`
-	Title       string      `gorm:"type:varchar(255);not null" json:"title"`
-	Description string      `gorm:"type:text" json:"description"`
-	Filename    string      `gorm:"type:varchar(255);not null" json:"filename"`
-	OriginalURL string      `gorm:"type:varchar(500)" json:"original_url"`
-	Status      VideoStatus `gorm:"type:varchar(50);default:'queued'" json:"status"`
+	ID           string      `gorm:"type:uuid;primary_key;default:gen_random_uuid()" json:"id"`
+	UserID       string      `gorm:"type:uuid;not null;index" json:"user_id"`
+	Title        string      `gorm:"type:varchar(255);not null" json:"title"`
+	Description  string      `gorm:"type:text" json:"description"`
+	Filename     string      `gorm:"type:varchar(255);not null" json:"filename"`
+	OriginalURL  string      `gorm:"type:varchar(500)" json:"original_url"`
+	Status       VideoStatus `gorm:"type:varchar(50);default:'queued'" json:"status"`
+	IsPublic     bool        `gorm:"not null" json:"is_public"`                        // Public by default (set in application code)
+	ThumbnailURL string      `gorm:"type:varchar(500)" json:"thumbnail_url,omitempty"` // Thumbnail image URL
 
 	// File metadata
 	FileSize   int64  `gorm:"not null" json:"file_size"`

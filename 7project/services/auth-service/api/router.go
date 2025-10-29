@@ -44,7 +44,16 @@ func SetupRouter(db *gorm.DB, jwtSecret string) *gin.Engine {
 
 	// CORS configuration
 	corsConfig := cors.DefaultConfig()
-	corsConfig.AllowOrigins = []string{"http://localhost:3000", "http://localhost:5173", "http://localhost:8080", "http://localhost:8081"}
+	corsConfig.AllowOrigins = []string{
+		"http://localhost:3000",
+		"http://localhost:5173",
+		"http://localhost:8080",
+		"http://localhost:8081",
+		"https://storage.googleapis.com",
+		"https://storage.cloud.google.com",
+		"https://videotube-frontend-prod.storage.googleapis.com",
+		"http://videotube-frontend-prod.storage.googleapis.com",
+	}
 	corsConfig.AllowCredentials = true
 	corsConfig.AllowHeaders = []string{"Origin", "Content-Length", "Content-Type", "Authorization"}
 	r.Use(cors.New(corsConfig))
@@ -56,7 +65,7 @@ func SetupRouter(db *gorm.DB, jwtSecret string) *gin.Engine {
 	secureConfig.BrowserXssFilter = true
 	// In the "Security middleware" section
 	secureConfig.ContentSecurityPolicy = "default-src 'self'; img-src 'self' data:;"
-	secureConfig.SSLRedirect = false // Allow HTTP in development
+	secureConfig.SSLRedirect = false // Disable HTTPS redirect to allow HTTP
 	r.Use(secure.New(secureConfig))
 
 	// Initialize dependencies

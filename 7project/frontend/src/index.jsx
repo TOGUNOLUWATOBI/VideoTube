@@ -12,6 +12,7 @@ import Profile from './profile.jsx'
 import Login from './auth' // Import the login component
 import { authUtils } from './utils/auth.js'
 import { API_ENDPOINTS } from './config/api.js'
+import VideoCard from './components/VideoCard.jsx'
 
 export default function Index() {
   const navigate = useNavigate()
@@ -164,13 +165,7 @@ export default function Index() {
                   <div>Loading videos...</div>
                 ) : (
                   publicVideos.map((video) => (
-                    <div className="video-card" key={video.id} onClick={() => navigate('/Video')}>
-                      <img src={video.thumbnail || image4} alt={video.title} className="video-card-image" />
-                      <div className="video-card-content">
-                        <h3 className="video-card-title">{video.title || 'Sample Video Title'}</h3>
-                        <p className="video-card-meta">Click to explore videos</p>
-                      </div>
-                    </div>
+                    <VideoCard key={video.id} video={video} onClick={() => navigate('/Video')} />
                   ))
                 )}
               </div>

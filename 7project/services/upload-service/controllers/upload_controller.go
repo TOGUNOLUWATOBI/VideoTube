@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"log"
 	"net/http"
 	"path/filepath"
 	"strconv"
@@ -129,6 +130,12 @@ func (uc *UploadController) GetVideo(c *gin.Context) {
 		return
 	}
 
+	// Generate pre-signed thumbnail URL (7-day expiration)
+	if err := uc.uploadService.GenerateThumbnailURL(c.Request.Context(), video); err != nil {
+		// Log error but don't fail the request
+		log.Printf("Warning: failed to generate thumbnail URL: %v", err)
+	}
+
 	c.JSON(http.StatusOK, video)
 }
 
@@ -192,6 +199,11 @@ func (uc *UploadController) GetUserVideos(c *gin.Context) {
 			end = total
 		}
 		videos = videos[start:end]
+	}
+
+	// Generate pre-signed thumbnail URLs for all videos (7-day expiration)
+	if err := uc.uploadService.GenerateThumbnailURLs(c.Request.Context(), videos); err != nil {
+		log.Printf("Warning: failed to generate thumbnail URLs: %v", err)
 	}
 
 	response := gin.H{
@@ -312,6 +324,11 @@ func (uc *UploadController) GetPublicVideos(c *gin.Context) {
 			end = total
 		}
 		videos = videos[start:end]
+	}
+
+	// Generate pre-signed thumbnail URLs for all videos (7-day expiration)
+	if err := uc.uploadService.GenerateThumbnailURLs(c.Request.Context(), videos); err != nil {
+		log.Printf("Warning: failed to generate thumbnail URLs: %v", err)
 	}
 
 	response := gin.H{

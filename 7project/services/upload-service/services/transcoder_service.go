@@ -10,6 +10,7 @@ import (
 	transcoder "cloud.google.com/go/video/transcoder/apiv1"
 	"cloud.google.com/go/video/transcoder/apiv1/transcoderpb"
 	"google.golang.org/api/option"
+	"google.golang.org/protobuf/types/known/durationpb"
 	"upload/models"
 )
 
@@ -174,6 +175,18 @@ func (s *transcoderService) CreateTranscodeJob(ctx context.Context, video *model
 							Container:         "mp4",
 							ElementaryStreams: []string{"video-stream-360p", "audio-stream"},
 							FileName:          "video_360p.mp4",
+						},
+					},
+					SpriteSheets: []*transcoderpb.SpriteSheet{
+						{
+							FilePrefix:         "thumbnail", // This will output a file named 'thumbnail0000000000.jpeg'
+							SpriteWidthPixels:  1280,
+							SpriteHeightPixels: 720,
+							ExtractionStrategy: &transcoderpb.SpriteSheet_TotalCount{
+								TotalCount: 1, // We only want one high-quality thumbnail
+							},
+							// Optional: Grab from 1 second in to avoid black start frames
+							StartTimeOffset: &durationpb.Duration{Seconds: 1},
 						},
 					},
 				},

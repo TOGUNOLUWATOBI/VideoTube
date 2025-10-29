@@ -76,7 +76,7 @@ export default function Upload() {
     const formData = new FormData();
     formData.append("file", file);
     formData.append("title", title);
-    formData.append("is_public", isPublic);
+    formData.append("is_public", isPublic.toString()); // Explicitly convert boolean to string
 
     try {
       setIsUploading(true);
@@ -229,4 +229,3 @@ export default function Upload() {
     </div>
   );
 }
-

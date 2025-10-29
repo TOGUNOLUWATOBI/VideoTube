@@ -66,19 +66,29 @@ func (uc *UploadController) UploadVideo(c *gin.Context) {
 		return
 	}
 
+	// Debug logging
+	log.Printf("DEBUG: Received upload request - Title: %s, IsPublic from struct: %v", req.Title, req.IsPublic)
+	log.Printf("DEBUG: PostForm is_public value: '%s'", c.PostForm("is_public"))
+
 	// Parse is_public from form - handle it explicitly
 	isPublic := true // Default to public
 	if isPublicStr := c.PostForm("is_public"); isPublicStr != "" {
+		log.Printf("DEBUG: Parsing is_public string: '%s'", isPublicStr)
 		// Convert string to boolean
 		if isPublicStr == "false" || isPublicStr == "0" {
 			isPublic = false
+			log.Printf("DEBUG: Set isPublic to false")
 		} else if isPublicStr == "true" || isPublicStr == "1" {
 			isPublic = true
+			log.Printf("DEBUG: Set isPublic to true")
 		}
 	} else if req.IsPublic != nil {
 		// Fallback to the struct field if form parsing worked
 		isPublic = *req.IsPublic
+		log.Printf("DEBUG: Using struct value, isPublic: %v", isPublic)
 	}
+
+	log.Printf("DEBUG: Final isPublic value: %v", isPublic)
 
 	// Get uploaded file
 	file, err := c.FormFile("file")

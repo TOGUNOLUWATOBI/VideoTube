@@ -26,6 +26,7 @@ export const API_ENDPOINTS = {
   UPLOAD: {
     VIDEO: `${API_CONFIG.UPLOAD_SERVICE_URL}/api/v1/upload/video`,
     VIDEOS: `${API_CONFIG.UPLOAD_SERVICE_URL}/api/v1/upload/videos`,
+    PUBLIC_VIDEOS: `${API_CONFIG.UPLOAD_SERVICE_URL}/api/v1/upload/public-videos`,
     VIDEO_BY_ID: (id) => `${API_CONFIG.UPLOAD_SERVICE_URL}/api/v1/upload/video/${id}`,
     STREAM_URLS: (id) => `${API_CONFIG.UPLOAD_SERVICE_URL}/api/v1/upload/video/${id}/stream-urls`,
     DELETE_VIDEO: (id) => `${API_CONFIG.UPLOAD_SERVICE_URL}/api/v1/upload/video/${id}`,

@@ -40,6 +40,7 @@ type Video struct {
 	Filename    string      `gorm:"type:varchar(255);not null" json:"filename"`
 	OriginalURL string      `gorm:"type:varchar(500)" json:"original_url"`
 	Status      VideoStatus `gorm:"type:varchar(50);default:'queued'" json:"status"`
+	IsPublic    bool        `gorm:"default:true;not null" json:"is_public"` // Public by default
 
 	// File metadata
 	FileSize   int64  `gorm:"not null" json:"file_size"`

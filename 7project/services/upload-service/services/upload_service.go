@@ -14,9 +14,11 @@ import (
 )
 
 type UploadService interface {
-	UploadVideo(ctx context.Context, userID string, file *multipart.FileHeader, title, description string) (*models.Video, error)
+	UploadVideo(ctx context.Context, userID string, file *multipart.FileHeader, title, description string, isPublic bool) (*models.Video, error)
 	GetVideo(ctx context.Context, videoID string) (*models.Video, error)
 	GetUserVideos(ctx context.Context, userID string) ([]*models.Video, error)
+	GetPublicVideos(ctx context.Context) ([]*models.Video, error)
+	GetAllVideos(ctx context.Context, userID string) ([]*models.Video, error)
 	DeleteVideo(ctx context.Context, videoID, userID string) error
 	UpdateVideoStatus(ctx context.Context, videoID string, status models.VideoStatus) error
 	GetVideoStreamURLs(ctx context.Context, videoID string) (*models.TranscodedURLs, error)
@@ -46,7 +48,7 @@ func NewUploadService(
 	}
 }
 
-func (s *uploadService) UploadVideo(ctx context.Context, userID string, file *multipart.FileHeader, title, description string) (*models.Video, error) {
+func (s *uploadService) UploadVideo(ctx context.Context, userID string, file *multipart.FileHeader, title, description string, isPublic bool) (*models.Video, error) {
 	// Validate file
 	if err := s.validateFile(file); err != nil {
 		return nil, fmt.Errorf("file validation failed: %w", err)
@@ -80,6 +82,7 @@ func (s *uploadService) UploadVideo(ctx context.Context, userID string, file *mu
 		Format:      strings.ToLower(filepath.Ext(file.Filename)[1:]), // Remove the dot
 		CreatedAt:   time.Now(),
 		UpdatedAt:   time.Now(),
+		IsPublic:    isPublic,
 	}
 
 	// Save video to database
@@ -101,6 +104,14 @@ func (s *uploadService) GetVideo(ctx context.Context, videoID string) (*models.V
 
 func (s *uploadService) GetUserVideos(ctx context.Context, userID string) ([]*models.Video, error) {
 	return s.videoRepo.GetByUserID(userID)
+}
+
+func (s *uploadService) GetPublicVideos(ctx context.Context) ([]*models.Video, error) {
+	return s.videoRepo.GetPublicVideos()
+}
+
+func (s *uploadService) GetAllVideos(ctx context.Context, userID string) ([]*models.Video, error) {
+	return s.videoRepo.GetAllPublicAndUserVideos(userID)
 }
 
 func (s *uploadService) DeleteVideo(ctx context.Context, videoID, userID string) error {

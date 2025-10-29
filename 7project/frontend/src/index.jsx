@@ -11,12 +11,15 @@ import OAuthCallback from './oauth-callback.jsx'
 import Profile from './profile.jsx'
 import Login from './auth' // Import the login component
 import { authUtils } from './utils/auth.js'
+import { API_ENDPOINTS } from './config/api.js'
 
 export default function Index() {
   const navigate = useNavigate()
   const [isLoggedIn, setIsLoggedIn] = useState(false)
   const [showProfileDropdown, setShowProfileDropdown] = useState(false)
   const [user, setUser] = useState(null)
+  const [publicVideos, setPublicVideos] = useState([])
+  const [isLoadingVideos, setIsLoadingVideos] = useState(true)
 
   // Function to refresh auth state
   const refreshAuthState = () => {
@@ -29,6 +32,25 @@ export default function Index() {
   // Check if user is logged in on component mount
   useEffect(() => {
     refreshAuthState()
+  }, [])
+
+  // Fetch public videos on component mount
+  useEffect(() => {
+    const fetchPublicVideos = async () => {
+      try {
+        const response = await fetch(API_ENDPOINTS.UPLOAD.PUBLIC_VIDEOS)
+        if (response.ok) {
+          const data = await response.json()
+          setPublicVideos(data.videos || [])
+        }
+      } catch (err) {
+        console.error('Failed to fetch public videos:', err)
+      } finally {
+        setIsLoadingVideos(false)
+      }
+    }
+
+    fetchPublicVideos()
   }, [])
 
   // Function to handle logout
@@ -138,27 +160,19 @@ export default function Index() {
               </div>
 
               <div className="video-grid">
-                <div className="video-card" onClick={() => navigate('/Video')}>
-                  <img src={image4} alt="Featured Video 1" className="video-card-image" />
-                  <div className="video-card-content">
-                    <h3 className="video-card-title">Sample Video Title</h3>
-                    <p className="video-card-meta">Click to explore videos</p>
-                  </div>
-                </div>
-                <div className="video-card" onClick={() => navigate('/Video')}>
-                  <img src={image5} alt="Featured Video 2" className="video-card-image" />
-                  <div className="video-card-content">
-                    <h3 className="video-card-title">Amazing Content</h3>
-                    <p className="video-card-meta">Watch now in HD</p>
-                  </div>
-                </div>
-                <div className="video-card" onClick={() => navigate('/Video')}>
-                  <img src={image6} alt="Featured Video 3" className="video-card-image" />
-                  <div className="video-card-content">
-                    <h3 className="video-card-title">Latest Upload</h3>
-                    <p className="video-card-meta">Multi-quality streaming</p>
-                  </div>
-                </div>
+                {isLoadingVideos ? (
+                  <div>Loading videos...</div>
+                ) : (
+                  publicVideos.map((video) => (
+                    <div className="video-card" key={video.id} onClick={() => navigate('/Video')}>
+                      <img src={video.thumbnail || image4} alt={video.title} className="video-card-image" />
+                      <div className="video-card-content">
+                        <h3 className="video-card-title">{video.title || 'Sample Video Title'}</h3>
+                        <p className="video-card-meta">Click to explore videos</p>
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
 

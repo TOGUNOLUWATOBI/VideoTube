@@ -9,6 +9,7 @@ export default function Upload() {
   const [isDragging, setIsDragging] = useState(false);
   const [file, setFile] = useState(null);
   const [title, setTitle] = useState("");
+  const [isPublic, setIsPublic] = useState(true);
   const [uploadStatus, setUploadStatus] = useState("");
 
   const preventDefault = (e) => {
@@ -74,6 +75,7 @@ export default function Upload() {
     const formData = new FormData();
     formData.append("file", file);
     formData.append("title", title);
+    formData.append("is_public", isPublic);
 
     try {
       setUploadStatus("Uploading...");
@@ -94,13 +96,14 @@ export default function Upload() {
       }
 
       const data = await response.json();
-      setUploadStatus(`Upload succeeded! Video ID: ${data.video_id}`);
+      setUploadStatus(`Upload succeeded! Video ID: ${data.id}`);
       setFile(null);
       setTitle("");
+      setIsPublic(true);
     } catch (error) {
       setUploadStatus(`Error: ${error.message}`);
     }
-  }, [file, title, navigate]);
+  }, [file, title, isPublic, navigate]);
 
   return (
     <div className="upload">
@@ -132,6 +135,31 @@ export default function Upload() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
             />
+          </div>
+
+          {/* Privacy toggle */}
+          <div className="title-input-container">
+            <label>Privacy</label>
+            <div className="privacy-toggle">
+              <label className="toggle-option">
+                <input
+                  type="radio"
+                  name="privacy"
+                  checked={isPublic}
+                  onChange={() => setIsPublic(true)}
+                />
+                <span>🌍 Public - Everyone can see this video</span>
+              </label>
+              <label className="toggle-option">
+                <input
+                  type="radio"
+                  name="privacy"
+                  checked={!isPublic}
+                  onChange={() => setIsPublic(false)}
+                />
+                <span>🔒 Private - Only you can see this video</span>
+              </label>
+            </div>
           </div>
 
           {/* Drop zone */}
@@ -177,3 +205,4 @@ export default function Upload() {
     </div>
   );
 }
+

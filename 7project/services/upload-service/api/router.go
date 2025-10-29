@@ -74,6 +74,7 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 
 	// Public routes
 	api.GET("/healthz", uploadController.HealthCheck)
+	api.GET("/public-videos", uploadController.GetPublicVideos)
 
 	// Protected routes (require authentication)
 	protected := api.Group("/")

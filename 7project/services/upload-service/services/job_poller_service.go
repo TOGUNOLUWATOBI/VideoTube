@@ -183,6 +183,6 @@ func (s *jobPollerService) generateGCSPaths(videoID string) models.TranscodedURL
 		HD720:     fmt.Sprintf("%s/video_720p.mp4", basePath),
 		SD480:     fmt.Sprintf("%s/video_480p.mp4", basePath),
 		SD360:     fmt.Sprintf("%s/video_360p.mp4", basePath),
-		Thumbnail: fmt.Sprintf("%s/thumbnail.jpg", basePath),
+		Thumbnail: fmt.Sprintf("%s/thumbnail0000000000.jpeg", basePath), // Google Transcoder adds timestamp suffix
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"cloud.google.com/go/storage"
@@ -87,6 +88,9 @@ func (s *storageService) UploadFile(ctx context.Context, filename string, conten
 }
 
 func (s *storageService) GetSignedURL(ctx context.Context, objectName string, expiration time.Duration) (string, error) {
+	// Sanitize: If objectName is already a signed URL, extract the path
+	objectName = s.sanitizeObjectName(objectName)
+
 	// If we have credentials from Secret Manager, use them
 	if s.credsJSON != nil {
 		// Parse the service account credentials
@@ -125,6 +129,56 @@ func (s *storageService) GetSignedURL(ctx context.Context, objectName string, ex
 	}
 
 	return url, nil
+}
+
+// sanitizeObjectName extracts the GCS object path from various input formats
+// Handles: GCS paths, gs:// URLs, and already-signed URLs
+func (s *storageService) sanitizeObjectName(input string) string {
+	// If empty, return as-is
+	if input == "" {
+		return input
+	}
+
+	// Case 1: Already a clean path (e.g., "transcoded/video_id/video.mp4")
+	if !strings.Contains(input, "://") && !strings.HasPrefix(input, "gs:") {
+		return input
+	}
+
+	// Case 2: gs://bucket/path format
+	if strings.HasPrefix(input, "gs://") {
+		// Remove gs://bucket/ prefix
+		parts := strings.SplitN(input, "/", 4) // ["gs:", "", "bucket", "path"]
+		if len(parts) >= 4 {
+			return parts[3]
+		}
+		return input
+	}
+
+	// Case 3: Already a signed URL (https://storage.googleapis.com/bucket/path?signature...)
+	if strings.Contains(input, "storage.googleapis.com") {
+		// Extract path between bucket name and query params
+		// Format: https://storage.googleapis.com/BUCKET/PATH?X-Goog-...
+
+		// Remove everything after '?' (query parameters)
+		pathOnly := strings.Split(input, "?")[0]
+
+		// Find the bucket name and extract path after it
+		bucketPrefix := fmt.Sprintf("storage.googleapis.com/%s/", s.bucketName)
+		if idx := strings.Index(pathOnly, bucketPrefix); idx != -1 {
+			return pathOnly[idx+len(bucketPrefix):]
+		}
+
+		// Fallback: just try to extract after last bucket occurrence
+		parts := strings.Split(pathOnly, "/")
+		for i, part := range parts {
+			if part == s.bucketName && i+1 < len(parts) {
+				return strings.Join(parts[i+1:], "/")
+			}
+		}
+	}
+
+	// If we can't parse it, return as-is and let the signing fail with a clear error
+	return input
 }
 
 func (s *storageService) DeleteFile(ctx context.Context, objectName string) error {

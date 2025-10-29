@@ -137,9 +137,9 @@ export default function VideoCard({ video }) {
                     : video.description}
                 </p>
               )}
-              <p className="video-hover-meta">
-                Click to watch • {video.is_public ? '🌍 Public' : '🔒 Private'}
-              </p>
+              {/*<p className="video-hover-meta">*/}
+              {/*  Click to watch • {video.is_public ? '🌍 Public' : '🔒 Private'}*/}
+              {/*</p>*/}
             </div>
           </div>
         )}

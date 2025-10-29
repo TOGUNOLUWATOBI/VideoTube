@@ -1,0 +1,8 @@
+version: '3'
+services:
+  discord-service:
+    build: ./discord-service
+    ports:
+      - "18080:18080"
+    env_file:
+      - ./discord-service/.env

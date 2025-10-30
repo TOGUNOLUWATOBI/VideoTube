@@ -13,11 +13,6 @@
 
 **Brief Description**:
 
-Nowadays its common to spent most of our free time to watch videos online. 
-We get used to the confort of video streaming services like youtube, netflix, twitch... But there is some flow in theses services : too many adds, most of the content is driven by the money more thant the passion. 
-
-We want to build a video streaming services where people can share their passion and have a greater community experience than in usual website.
-We want to provide the flexibility of discord channel directly in the comment section of videos. Users can share their thoughts and interact with each other.
 
 Our objective is to get a cloud based video streaming platform that allows users to upload, process, and stream videos seamlessly from anywhere. It automatically handles video transcoding, storage, and delivery through a CDN ensuring fast and reliable playback. The platform also enables community interaction through comments, likes, and user profiles creating an engaging viewing experience. 
 
@@ -328,7 +323,10 @@ docker-compose down
 | [16/10]    | Frontend      | [1.0]      | minor changes     |
 |   [20/10]    | report     | [1.0]      | introduction and minor addition    |
 |   [21/10]    | report     | [2.0]      | sentence for subsection, tables, and installment    |
-|   [21/10]    | Backend    | [7.0]      | Discord Api    |
+|   [21/10]    | Backend    | [7.0]      | Discord Api channel creation   |
+| [22/10]    | Backend    | [2.0]      | Discord Api fetching   |
+| [29/10]    | Backend    | [10.0]      | Discord Api topics and comments section   |
+| [30/10]    | Backend    | [2.0]      | Discord Api issues fixed   |
 
 | **Total** |                     | **[XX.X]** |                                     |
 
@@ -342,15 +340,7 @@ docker-compose down
 | [Date]    | Testing              | [X.X]      | End-to-end testing                        |
 | **Total** |                      | **[XX.X]** |                                           |
 
-### [Team Member 3 Name] (if applicable)
 
-| Date      | Activity                 | Hours      | Description                      |
-| --------- | ------------------------ | ---------- | -------------------------------- |
-| [Date]    | Database Design          | [X.X]      | Schema design and implementation |
-| [Date]    | Cloud Configuration      | [X.X]      | AWS/GCP setup and configuration  |
-| [Date]    | Performance Optimization | [X.X]      | Caching and query optimization   |
-| [Date]    | Monitoring               | [X.X]      | Logging and monitoring setup     |
-| **Total** |                          | **[XX.X]** |                                  |
 
 ### Group Total: [XXX.X] hours
 
@@ -387,4 +377,4 @@ How to manage and deploy a cloud project, how to work with others.
 ---
 
 **Report Completion Date**: [Date]
-**Last Updated**: 22/10/2025
+**Last Updated**: 30/10/2025

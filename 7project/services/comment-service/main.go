@@ -1,3 +1,4 @@
+// main.go
 package main
 
 import (
@@ -25,18 +26,31 @@ func main() {
 	}
 	defer discordService.Session.Close()
 
-	// Récupérer la map des topics aux Channel IDs
 	topicChannelMap := services.GetTopicChannelMap()
 
-	// Démarrer les fetchers pour chaque channel
+	// start fetching each channel
 	for _, channelID := range topicChannelMap {
-		discordService.StartMessageFetcher(channelID, 50*time.Second, 10)
+		if channelID != "" {
+			discordService.StartMessageFetcher(channelID, 5*time.Second, 10)
+		}
 	}
 
-	// Endpoint pour récupérer les messages par topic
-	http.HandleFunc("/messages", middleware.EnableCORS(api.MessagesByTopicHandler))
+	// Endpoint to get messages
+	http.HandleFunc("/messages", middleware.EnableCORS(func(w http.ResponseWriter, r *http.Request) {
+		if channelID := r.URL.Query().Get("channel_id"); channelID != "" {
+			api.MessagesByChannelHandler(w, r)
+		} else {
+			api.MessagesByTopicHandler(w, r)
+		}
+	}))
 
-	// Endpoint pour vérifier l'état de santé
+	// Endpoint to create channel
+	http.HandleFunc("/create-channel", middleware.EnableCORS(api.CreateChannelHandler(discordService)))
+
+	// Endpoint to get id from title
+	http.HandleFunc("/channel-by-title", middleware.EnableCORS(api.GetChannelByVideoTitleHandler))
+
+	// Endpoint health
 	http.HandleFunc("/health", middleware.EnableCORS(api.HealthHandler(discordService)))
 
 	port := os.Getenv("PORT")

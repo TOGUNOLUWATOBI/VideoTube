@@ -1,6 +1,8 @@
 package services
 
 import (
+	"comment-service/database"
+	"comment-service/models"
 	"fmt"
 	"log"
 	"os"
@@ -9,7 +11,71 @@ import (
 
 	"github.com/bwmarrin/discordgo"
 	"github.com/joho/godotenv"
+	"gorm.io/gorm"
 )
+
+var (
+	db               *gorm.DB
+	videoChannelLock sync.RWMutex
+)
+var (
+	activeFetchers   map[string]bool
+	activeFetchersMu sync.Mutex
+)
+
+// GetMessagesByChannel returns an empty slice if no messages exist for that channel
+func GetMessagesByChannel(channelID string) []MessagePayload {
+	messagesLock.RLock()
+	defer messagesLock.RUnlock()
+	if msgs, ok := messagesByChannel[channelID]; ok && msgs != nil {
+		return msgs
+	}
+	return []MessagePayload{}
+}
+
+func init() {
+	messagesByChannel = make(map[string][]MessagePayload)
+	TopicChannelMap = make(map[string]string)
+	activeFetchers = make(map[string]bool)
+	var err error
+	err = godotenv.Load()
+	if err != nil {
+		fmt.Println("no .env file")
+	}
+
+	dsn := os.Getenv("DATABASE_URL")
+	db, err = database.Init(dsn)
+	if err != nil {
+		log.Fatalf("Failed to connect to database: %v", err)
+	}
+}
+
+// StoreVideoChannel stores the association between a video title and a channel_id in the database
+func StoreVideoChannel(videoTitle, channelID string) error {
+	videoChannel := models.VideoChannel{
+		VideoTitle: videoTitle,
+		ChannelID:  channelID,
+	}
+
+	result := db.Save(&videoChannel)
+	if result.Error != nil {
+		return result.Error
+	}
+	return nil
+}
+
+// GetChannelIDByVideoTitle retrieves the channel_id associated with a video title from the database
+func GetChannelIDByVideoTitle(videoTitle string) (string, error) {
+	var videoChannel models.VideoChannel
+	result := db.First(&videoChannel, "video_title = ?", videoTitle)
+	if result.Error != nil {
+		if result.Error == gorm.ErrRecordNotFound {
+			return "", nil
+		}
+		return "", result.Error
+	}
+	return videoChannel.ChannelID, nil
+}
 
 type DiscordService struct {
 	Session *discordgo.Session
@@ -27,7 +93,7 @@ type MessagePayload struct {
 var (
 	messagesByChannel map[string][]MessagePayload
 	messagesLock      sync.RWMutex
-	TopicChannelMap   map[string]string // Exportez la variable avec une majuscule
+	TopicChannelMap   map[string]string
 )
 
 func init() {
@@ -43,7 +109,6 @@ func NewDiscordService() (*DiscordService, error) {
 	token := os.Getenv("DISCORD_BOT_TOKEN")
 	guildID := os.Getenv("DISCORD_GUILD_ID")
 
-	// Charger les Channel IDs depuis le fichier .env et les mapper aux topics
 	TopicChannelMap["sports"] = os.Getenv("DISCORD_SPORTS_CHANNEL_ID")
 	TopicChannelMap["art"] = os.Getenv("DISCORD_ART_CHANNEL_ID")
 	TopicChannelMap["gaming"] = os.Getenv("DISCORD_GAMING_CHANNEL_ID")
@@ -64,7 +129,6 @@ func NewDiscordService() (*DiscordService, error) {
 	}, nil
 }
 
-// GetTopicChannelMap retourne la map des topics aux Channel IDs
 func GetTopicChannelMap() map[string]string {
 	return TopicChannelMap
 }
@@ -96,6 +160,20 @@ func fetchMessages(s *discordgo.Session, channelID string) ([]*discordgo.Message
 }
 
 func (d *DiscordService) StartMessageFetcher(channelID string, interval time.Duration, limit int) {
+	if channelID == "" {
+		return
+	}
+
+	activeFetchersMu.Lock()
+	if activeFetchers[channelID] {
+		activeFetchersMu.Unlock()
+		log.Printf("Fetcher already running for channel %s, skipping start", channelID)
+		return
+	}
+	activeFetchers[channelID] = true
+	activeFetchersMu.Unlock()
+
+	// start initially + ticker
 	d.fetchAndStore(channelID, limit)
 	ticker := time.NewTicker(interval)
 	go func() {
@@ -103,6 +181,7 @@ func (d *DiscordService) StartMessageFetcher(channelID string, interval time.Dur
 			d.fetchAndStore(channelID, limit)
 		}
 	}()
+	log.Printf("Started message fetcher for channel %s", channelID)
 }
 
 func (d *DiscordService) fetchAndStore(channelID string, limit int) {

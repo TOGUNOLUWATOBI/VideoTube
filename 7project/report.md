@@ -8,7 +8,7 @@
 **Group Members**:
 
 - Student number, Romain Auchet, RomainAuchet
-- Student number, Oluwatobi Togun, TOGUNOLUWATOBI
+- 292832, Oluwatobi Togun, TOGUNOLUWATOBI
 - 292667, Kedirdin Keyser, kedikeys
 
 **Brief Description**:
@@ -296,18 +296,18 @@ docker-compose down
 > This information is used for individual grading.
 > Link to the specific commit on GitHub for each contribution.
 
-| Task/Component                                                      | Assigned To | Status        | Time Spent | Difficulty | Notes       |
-| ------------------------------------------------------------------- | ----------- | ------------- | ---------- | ---------- | ----------- |
-| [Project Setup & Repository]                                         | All members | ✅ Complete    | [1 hours]  | Easy    | [Any notes] |
-| [Design Document](https://github.com/dat515-2025/group-name)         | All members | ✅ Complete    | [9 hours]  | Medium     | [Any notes] |
+| Task/Component                                                      | Assigned To | Status         | Time Spent | Difficulty | Notes       |
+| ------------------------------------------------------------------- | ----------- |----------------| ---------- | ---------- | ----------- |
+| [Project Setup & Repository]                                         | All members | ✅ Complete     | [1 hours]  | Easy    | [Any notes] |
+| [Design Document](https://github.com/dat515-2025/group-name)         | All members | ✅ Complete     | [9 hours]  | Medium     | [Any notes] |
 | [Backend API Development](https://github.com/dat515-2025/group-name) | Togun/Romain| 🔄 In Progress | [X hours]  | Hard       | [Any notes] |
-| [Database Setup & Models](https://github.com/dat515-2025/group-name) | [Name]      | 🔄 In Progress    | [X hours]  | Medium     | [Any notes] |
+| [Database Setup & Models](https://github.com/dat515-2025/group-name) | [Name]      | 🔄 In Progress | [X hours]  | Medium     | [Any notes] |
 | [Frontend Development](https://github.com/dat515-2025/group-name)    | Romain/Togun| 🔄 In Progress | [X hours]  | Medium     | [Any notes] |
-| [Docker Configuration](https://github.com/dat515-2025/group-name)    | [Name]      | 🔄 In Progress    | [X hours]  | Easy       | [Any notes] |
-| [Cloud Deployment](https://github.com/dat515-2025/group-name)        | [Name]      | 🔄 In Progress    | [X hours]  | Hard       | [Any notes] |
-| [Testing Implementation](https://github.com/dat515-2025/group-name)  | [Name]      | ❌ Not Started   | [X hours]  | Medium     | [Any notes] |
-| [Documentation](https://github.com/dat515-2025/group-name)           | [Name]      | 🔄 In Progress    | [X hours]  | Easy       | [Any notes] |
-| [Presentation Video](https://github.com/dat515-2025/group-name)      | [Name]      | ❌ Not Started    | [X hours]  | Medium     | [Any notes] |
+| [Docker Configuration](https://github.com/dat515-2025/group-name)    | [Name]      | 🔄 In Progress | [X hours]  | Easy       | [Any notes] |
+| [Cloud Deployment](https://github.com/dat515-2025/group-name)        | [Name]      | 🔄 In Progress | [X hours]  | Hard       | [Any notes] |
+| [Testing Implementation](https://github.com/dat515-2025/group-name)  | [Name]      | 🔄 In Progress | [X hours]  | Medium     | [Any notes] |
+| [Documentation](https://github.com/dat515-2025/group-name)           | [Name]      | 🔄 In Progress | [X hours]  | Easy       | [Any notes] |
+| [Presentation Video](https://github.com/dat515-2025/group-name)      | [Name]      | ❌ Not Started  | [X hours]  | Medium     | [Any notes] |
 
 **Legend**: ✅ Complete | 🔄 In Progress | ⏳ Pending | ❌ Not Started
 
@@ -317,30 +317,41 @@ docker-compose down
 
 ### [Romain]
 
-| Date      | Activity            | Hours      | Description                         |
-| --------- | ------------------- | ---------- | ----------------------------------- |
-| [19/09]    |Group creation and design docuent | [4.0] | Repository setup, project idea |
-| [30/09]    | Design document | [4.0]    | First version of the design doc finished    |
-| [09/10]    | Frontend      | [3.0]      | Started working on website design on figma     |
-| [13/10]    | Frontend      | [6.0]      | Frontend design and react pages     |
-| [14/10]    | Frontend      | [2.0]      | Frontend design and react pages     |
-| [15/10]    | Frontend      | [6.0]      | Frontend design and react pages     |
-| [16/10]    | Frontend      | [1.0]      | minor changes     |
-|   [20/10]    | report     | [1.0]      | introduction and minor addition    |
-|   [21/10]    | report     | [2.0]      | sentence for subsection, tables, and installment    |
-|   [21/10]    | Backend    | [7.0]      | Discord Api    |
+| Date      | Activity                            | Hours      | Description                         |
+| --------- |-------------------------------------| ---------- | ----------------------------------- |
+| [19/09]    | Group creation and design docuent   | [4.0] | Repository setup, project idea |
+| [30/09]    | Design document and database design | [4.0]    | First version of the design doc finished    |
+| [09/10]    | Frontend                            | [3.0]      | Started working on website design on figma     |
+| [13/10]    | Frontend                            | [6.0]      | Frontend design and react pages     |
+| [14/10]    | Frontend                            | [2.0]      | Frontend design and react pages     |
+| [15/10]    | Frontend                            | [6.0]      | Frontend design and react pages     |
+| [16/10]    | Frontend                            | [1.0]      | minor changes     |
+|   [20/10]    | report                              | [1.0]      | introduction and minor addition    |
+|   [21/10]    | report                              | [2.0]      | sentence for subsection, tables, and installment    |
+|   [21/10]    | Backend                             | [7.0]      | Discord Api    |
 
 | **Total** |                     | **[XX.X]** |                                     |
 
-### [Team Member 2 Name]
+### [Oluwatobi Togun]
 
-| Date      | Activity             | Hours      | Description                               |
-| --------- | -------------------- | ---------- | ----------------------------------------- |
-| [Date]    | Frontend Development | [X.X]      | Created user interface mockups            |
-| [Date]    | Integration          | [X.X]      | Connected frontend to backend API         |
-| [Date]    | Deployment           | [X.X]      | Docker configuration and cloud deployment |
-| [Date]    | Testing              | [X.X]      | End-to-end testing                        |
-| **Total** |                      | **[XX.X]** |                                           |
+| Date    | Activity                            | Hours  | Description                                                                                                                                                              |
+|---------|-------------------------------------|--------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [19/09] | Group creation and design docuent   | [4.0]  | Repository setup, project idea                                                                                                                                           |
+| [30/09] | Design document and Database design | [4.0]  | First version of the design doc finished                                                                                                                                 |
+| [11/10] | Backend Development                 | [5.0]  | Created user and profile services and Added Jwt and oauth implementation (Google and Microsoft)                                                                          |
+| [11/10] | Backend Development                 | [3.0]  | Added some test (Unit, integration and Test) and restructured the code for better readability                                                                            |
+| [14/10] | Backend Development                 | [1.5]  | Added swagger implementation for auth services, added basic docker script                                                                                                |
+| [14/10] | Backend Development                 | [7.0]  | Added upload service with restructure from auth service, also added the google api call for transcoding.                                                                 |
+| [14/10] | Testing                             | [2.0]  | Auth service local testing                                                                                                                                               |
+| [19/10] | Frontend                            | [5.0]  | Restructured and optimized frontend design and also made it compatible across devices                                                                                    |
+| [21/10] | Frontend                            | [5.0]  | Further optimization of styling and integration to backend                                                                                                               |
+| [21/10] | Testing                             | [2.0]  | Testing complete integration flow                                                                                                                                        |
+| [23/10] | Cloud Configuration                 | [3.0]  | GCP, Github and docker setup and configuration                                                                                                                           |
+| [26/10] | Deployment                          | [12.0] | Github action pipeline, deploying to gcp, added reverse proxy (CADDY) to enable security..  Restructred code to use GCP for secrets and also changed routing on frontend |
+| [29/10] | Backend                             | [2.0]  | Changed user privacy flow and implemented thumbnail generation for videos                                                                                                |
+| [29/10] | Frontend                            | [3.0]  | Implemented user privacy flow and display  thumbnails of videos now                                                                                                      |
+
+| **Total** |                                     | **[XX.X]** |                                                                                                          |
 
 ### [Team Member 3 Name] (if applicable)
 

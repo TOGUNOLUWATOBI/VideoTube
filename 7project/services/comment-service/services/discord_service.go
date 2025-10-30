@@ -193,9 +193,7 @@ func (d *DiscordService) fetchAndStore(channelID string, limit int) {
 	payloads := []MessagePayload{}
 	for i := len(msgs) - 1; i >= 0; i-- {
 		m := msgs[i]
-		if m.Author.Bot {
-			continue
-		}
+
 		payloads = append(payloads, MessagePayload{
 			ID:        m.ID,
 			Author:    m.Author.Username,

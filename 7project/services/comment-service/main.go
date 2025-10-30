@@ -61,6 +61,8 @@ func main() {
 	// Endpoint health
 	http.HandleFunc("/health", middleware.EnableCORS(api.HealthHandler(discordService)))
 
+	// Endpoint send message
+	http.HandleFunc("/send-message", middleware.EnableCORS(api.SendMessageHandler(discordService)))
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "18080"

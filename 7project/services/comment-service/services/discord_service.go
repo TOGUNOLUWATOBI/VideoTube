@@ -224,3 +224,8 @@ func GetAllMessages() map[string][]MessagePayload {
 	defer messagesLock.RUnlock()
 	return messagesByChannel
 }
+func GetAllVideoChannels() ([]models.VideoChannel, error) {
+	var videoChannels []models.VideoChannel
+	err := db.Find(&videoChannels).Error
+	return videoChannels, err
+}

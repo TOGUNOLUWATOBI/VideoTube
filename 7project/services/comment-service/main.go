@@ -27,7 +27,15 @@ func main() {
 	defer discordService.Session.Close()
 
 	topicChannelMap := services.GetTopicChannelMap()
-
+	videoChannels, err := services.GetAllVideoChannels()
+	if err != nil {
+		log.Printf("error when getting video channels: %v", err)
+	} else {
+		for _, vc := range videoChannels {
+			log.Printf("fetcher restarted for %s (video: %s)", vc.ChannelID, vc.VideoTitle)
+			discordService.StartMessageFetcher(vc.ChannelID, 5*time.Second, 10)
+		}
+	}
 	// start fetching each channel
 	for _, channelID := range topicChannelMap {
 		if channelID != "" {

@@ -15,7 +15,7 @@ export default function Topics() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Vérification de l'état d'authentification
+  // auth state verification
   const refreshAuthState = () => {
     const token = authUtils.getToken();
     const userData = authUtils.getUser();
@@ -23,7 +23,7 @@ export default function Topics() {
     setUser(userData);
   };
 
-  // Récupération des messages depuis l'API Go
+  // fetch message from api
   const fetchMessages = async () => {
     try {
       setLoading(true);
@@ -56,7 +56,7 @@ export default function Topics() {
     return () => clearInterval(interval);
   }, []);
 
-  // Navigation vers le channel Discord
+  // navigate through discord channel
   const joinDiscord = (topic) => {
     const discordLinks = {
       sports: "https://discord.com/channels/1430203860458147933/1433091019234213998",
@@ -100,7 +100,7 @@ export default function Topics() {
         </div>
       </div>
 
-      {/* Sections par Topic */}
+      {/* Sections Topic */}
       <div className="content-section">
         {loading ? (
           <div className="loading">Loading messages...</div>
@@ -120,7 +120,7 @@ export default function Topics() {
               messages={messagesByTopic.art}
               onJoinDiscord={() => joinDiscord("art")}
             />
-            {/* Section Jeux Vidéo */}
+            {/* Section Video games */}
             <TopicSection
               title="Video games"
               messages={messagesByTopic.gaming}
@@ -146,7 +146,7 @@ export default function Topics() {
   );
 }
 
-// Composant réutilisable pour chaque section de topic
+
 function TopicSection({ title, messages, onJoinDiscord }) {
   return (
     <div className="topic-section">

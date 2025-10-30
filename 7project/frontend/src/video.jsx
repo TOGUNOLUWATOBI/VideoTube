@@ -12,31 +12,30 @@ export default function VideoPlayerPage() {
   const [selectedQuality, setSelectedQuality] = useState("hd_720");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [discordMessages, setDiscordMessages] = useState([]);
+  const [discordLoading, setDiscordLoading] = useState(false);
+  const [discordError, setDiscordError] = useState(null);
 
-  // get videos from backend
+  // Fetch videos from backend
   useEffect(() => {
     const fetchVideos = async () => {
       try {
-        // Check if user is authenticated
         if (!authUtils.isAuthenticated()) {
           navigate('/Auth');
           return;
         }
-
         const response = await authUtils.authenticatedFetch(
           API_ENDPOINTS.UPLOAD.VIDEOS,
           { method: "GET" }
         );
-
         if (!response.ok) {
           if (response.status === 401) {
             authUtils.removeToken();
             navigate('/Auth');
             return;
           }
-          throw new Error("failed to get videos");
+          throw new Error("Failed to get videos");
         }
-
         const data = await response.json();
         setVideos(data.videos || []);
       } catch (err) {
@@ -45,7 +44,6 @@ export default function VideoPlayerPage() {
         setIsLoading(false);
       }
     };
-
     fetchVideos();
   }, [navigate]);
 
@@ -54,6 +52,8 @@ export default function VideoPlayerPage() {
     setSelectedVideo(video);
     setVideoUrls(null);
     setError(null);
+    setDiscordMessages([]);
+    setDiscordError(null);
 
     if (video.status !== "ready") {
       setError(`Video is ${video.status}. Please wait for transcoding to complete.`);
@@ -65,19 +65,80 @@ export default function VideoPlayerPage() {
         API_ENDPOINTS.UPLOAD.STREAM_URLS(video.id),
         { method: "GET" }
       );
-
       if (!response.ok) {
         throw new Error("Failed to get video URLs");
       }
-
       const data = await response.json();
-      console.log('Received video URLs:', data.urls); // Debug log
       setVideoUrls(data.urls);
       setError(null);
+
+      // Fetch Discord channel ID and messages once immediately (polling useEffect will handle repeats)
+      await fetchDiscordChannel(video.title);
     } catch (err) {
       setError(err.message);
     }
   };
+
+  // Fetch Discord channel ID and messages
+  const fetchDiscordChannel = async (videoTitle) => {
+    try {
+      setDiscordLoading(true);
+      setDiscordError(null);
+
+      // Get channel_id by video title
+      const channelResponse = await fetch(`http://localhost:18080/channel-by-title?title=${encodeURIComponent(videoTitle)}`);
+      if (!channelResponse.ok) {
+        throw new Error("Failed to get Discord channel ID");
+      }
+      const channelData = await channelResponse.json();
+      const channel_id = channelData?.channel_id;
+      if (!channel_id) {
+        setDiscordMessages([]);
+        setDiscordError("No channel associated with this video.");
+        return;
+      }
+
+      // Get messages by channel_id
+      const messagesResponse = await fetch(`http://localhost:18080/messages?channel_id=${channel_id}`);
+      if (!messagesResponse.ok) {
+        throw new Error("Failed to get Discord messages");
+      }
+      const messagesData = await messagesResponse.json();
+
+      //  force a table
+      const messages = Array.isArray(messagesData)
+        ? messagesData
+        : (Array.isArray(messagesData?.messages) ? messagesData.messages : []);
+      console.log("Fetched discord messages:", messages);
+      setDiscordMessages(messages);
+    } catch (err) {
+      setDiscordError(err.message || "Unknown error");
+      console.error("Error fetching Discord messages:", err);
+      setDiscordMessages([]); // fallback 
+    } finally {
+      setDiscordLoading(false);
+    }
+  };
+
+  // Poll while a video is selected (useEffect must be at top-level)
+  useEffect(() => {
+    if (!selectedVideo) return;
+
+    console.log('Start polling discord messages for', selectedVideo.title);
+
+    // fetch immediately then poll
+    fetchDiscordChannel(selectedVideo.title);
+    const intervalId = setInterval(() => {
+      fetchDiscordChannel(selectedVideo.title);
+    }, 50000);
+
+    return () => {
+      clearInterval(intervalId);
+      console.log('Stopped polling for', selectedVideo.title);
+    };
+  }, [selectedVideo]);
+
+  const safeMessages = Array.isArray(discordMessages) ? discordMessages : [];
 
   return (
     <div className="video-player-page">
@@ -94,10 +155,8 @@ export default function VideoPlayerPage() {
           </div>
         </div>
       </div>
-
       <div className="content">
         <h2>Your Videos</h2>
-
         {isLoading ? (
           <p className="loading">Loading your videos</p>
         ) : error ? (
@@ -130,66 +189,79 @@ export default function VideoPlayerPage() {
                 </div>
               ))}
             </div>
-
             {/* Video player */}
-            {selectedVideo && videoUrls && (
+            {selectedVideo && (
               <div className="video-player">
                 <h3>{selectedVideo.title}</h3>
-
-                {/* Quality selector */}
-                <div className="quality-selector">
-                  <label>Quality:</label>
-                  <select
-                    value={selectedQuality}
-                    onChange={(e) => setSelectedQuality(e.target.value)}
-                  >
-                    {videoUrls.hd_1080 && <option value="hd_1080">1080p Full HD</option>}
-                    {videoUrls.hd_720 && <option value="hd_720">720p HD</option>}
-                    {videoUrls.sd_480 && <option value="sd_480">480p SD</option>}
-                    {videoUrls.sd_360 && <option value="sd_360">360p</option>}
-                  </select>
-                </div>
-
-                <div className="video-player-wrapper">
-                  {/* Use native HTML5 video player instead of ReactPlayer for better compatibility with signed URLs */}
-                  <video
-                    key={videoUrls[selectedQuality]}
-                    controls
-                    controlsList="nodownload"
-                    style={{ width: '100%', maxHeight: '600px' }}
-                    onError={(e) => {
-                      console.error('Video playback error:', e);
-                      setError('Failed to load video. The signed URL might have expired.');
-                    }}
-                  >
-                    <source src={videoUrls[selectedQuality]} type="video/mp4" />
-                    Your browser does not support the video tag.
-                  </video>
-                  {/* Debug info */}
-                  <div style={{ marginTop: '10px', fontSize: '12px', color: '#666' }}>
-                    <details>
-                      <summary>Debug Info (Click to expand)</summary>
-                      <div style={{ wordBreak: 'break-all', marginTop: '5px' }}>
-                        <strong>Current URL:</strong><br />
-                        {videoUrls[selectedQuality]}
-                      </div>
-                    </details>
+                {/* Video player */}
+                {videoUrls ? (
+                  <>
+                    {/* Quality selector */}
+                    <div className="quality-selector">
+                      <label>Quality:</label>
+                      <select
+                        value={selectedQuality}
+                        onChange={(e) => setSelectedQuality(e.target.value)}
+                      >
+                        {videoUrls.hd_1080 && <option value="hd_1080">1080p Full HD</option>}
+                        {videoUrls.hd_720 && <option value="hd_720">720p HD</option>}
+                        {videoUrls.sd_480 && <option value="sd_480">480p SD</option>}
+                        {videoUrls.sd_360 && <option value="sd_360">360p</option>}
+                      </select>
+                    </div>
+                    <div className="video-player-wrapper">
+                      <video
+                        key={videoUrls[selectedQuality]}
+                        controls
+                        controlsList="nodownload"
+                        style={{ width: '100%', maxHeight: '600px' }}
+                        onError={(e) => {
+                          console.error('Video playback error:', e);
+                          setError('Failed to load video. The signed URL might have expired.');
+                        }}
+                      >
+                        <source src={videoUrls[selectedQuality]} type="video/mp4" />
+                        Your browser does not support the video tag.
+                      </video>
+                    </div>
+                  </>
+                ) : (
+                  <div>
+                    <p>
+                      {selectedVideo.status === 'transcoding'
+                        ? '🎬 Your video is being transcoded into multiple qualities. This usually takes 1-3 minutes. Please check back soon!'
+                        : selectedVideo.status === 'pending'
+                        ? '⏳ Video is queued for transcoding. Processing will start shortly.'
+                        : `Video is ${selectedVideo.status}. Please wait for transcoding to complete.`
+                      }
+                    </p>
                   </div>
+                )}
+                {/* Discord messages section */}
+                <div className="discord-messages">
+                  <h4>Discord Discussion</h4>
+                  {discordLoading ? (
+                    <p>Loading messages...</p>
+                  ) : discordError ? (
+                    <p className="error-message">{discordError}</p>
+                  ) : safeMessages.length === 0 ? (
+                    <p>No messages yet. Be the first to comment!</p>
+                  ) : (
+                    <div className="message-grid">
+                      {safeMessages.map((msg, index) => (
+                        <div key={index} className="message-card">
+                          <div className="message-header">
+                            <span className="message-author">{msg.author}</span>
+                            <span className="message-date">
+                              {new Date(msg.timestamp).toLocaleString()}
+                            </span>
+                          </div>
+                          <p className="message-content">{msg.content}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              </div>
-            )}
-
-            {selectedVideo && !videoUrls && selectedVideo.status !== "ready" && (
-              <div className="video-player">
-                <h3>{selectedVideo.title}</h3>
-                <p>
-                  {selectedVideo.status === 'transcoding'
-                    ? '🎬 Your video is being transcoded into multiple qualities. This usually takes 1-3 minutes. Please check back soon!'
-                    : selectedVideo.status === 'pending'
-                    ? '⏳ Video is queued for transcoding. Processing will start shortly.'
-                    : `Video is ${selectedVideo.status}. Please wait for transcoding to complete.`
-                  }
-                </p>
               </div>
             )}
           </div>

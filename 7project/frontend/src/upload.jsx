@@ -10,7 +10,7 @@ export default function Upload() {
   const [file, setFile] = useState(null);
   const [title, setTitle] = useState("");
   const [uploadStatus, setUploadStatus] = useState("");
-
+  const [discordChannelID, setDiscordChannelID] = useState("");
   const preventDefault = (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -51,7 +51,23 @@ export default function Upload() {
       setUploadStatus("Please Upload a video file(MP4).");
     }
   }, []);
+  const createDiscordChannel = async (videoTitle) => {
+  try {
+    const response = await fetch(`http://localhost:18080/create-channel?title=${encodeURIComponent(videoTitle)}`, {
+      method: "POST",
+    });
 
+    if (!response.ok) {
+      throw new Error(`Failed to create Discord channel: ${response.status}`);
+    }
+
+    const { channel_id } = await response.json();
+    return channel_id;
+  } catch (error) {
+    console.error("Error creating Discord channel:", error);
+    throw error;
+  }
+};
   // send file to backend file
   const handleUpload = useCallback(async () => {
     if (!file) {
@@ -92,9 +108,11 @@ export default function Upload() {
         const errorData = await response.json();
         throw new Error(errorData.error || "Upload failed");
       }
-
+      const channelID = await createDiscordChannel(title);
+      setDiscordChannelID(channelID);
+      
       const data = await response.json();
-      setUploadStatus(`Upload succeeded! Video ID: ${data.video_id}`);
+      setUploadStatus(`Upload succeeded! Video ID: ${data.video_id}, Discord Channel ID: ${channelID}`);
       setFile(null);
       setTitle("");
     } catch (error) {

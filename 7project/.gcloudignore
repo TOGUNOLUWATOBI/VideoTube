@@ -1,0 +1,27 @@
+# Ignore files for gcloud builds
+node_modules/
+*.log
+.env
+.DS_Store
+.git
+.gitignore
+README.md
+*.md
+test/
+tests/
+__pycache__/
+*.pyc
+.pytest_cache/
+coverage/
+dist/
+build/
+*.egg-info/
+.vscode/
+.idea/
+docker-compose.yml
+Dockerfile.dev
+*.test
+*.spec.js
+*.spec.jsx
+.github/
+

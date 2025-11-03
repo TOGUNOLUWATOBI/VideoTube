@@ -64,7 +64,7 @@ func main() {
 		log.Fatalf("Failed to initialize storage service: %v", err)
 	}
 
-	transcoderService, err := services.NewTranscoderService(cfg.GoogleProjectID, cfg.TranscoderLocation, cfg.GoogleCredentialsPath)
+	transcoderService, err := services.NewTranscoderService(cfg.GoogleProjectID, cfg.TranscoderLocation, "")
 	if err != nil {
 		log.Fatalf("Failed to initialize transcoder service: %v", err)
 	}

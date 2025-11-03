@@ -73,20 +73,25 @@ export default function Topics() {
         <div className="nav-container">
           <div className="text-wrapper">VIDEOTUBE</div>
           <div className="items">
+            <button onClick={() => navigate('/')} className="button">
+                <div className="text-wrapper">Home</div>
+            </button>
+
             {!isLoggedIn ? (
-              <button onClick={() => navigate('/Auth')} className="button">
+                <button onClick={() => navigate('/Auth')} className="button">
                 <div className="text-wrapper">Login</div>
-              </button>
-            ) : (
-              <div className="profile-dropdown-container">
-                <button className="button profile-button">
-                  <div className="text-wrapper">
-                    {user?.username || 'Profile'} ▼
-                  </div>
                 </button>
-              </div>
+            ) : (
+                <div className="profile-dropdown-container">
+                <button className="button profile-button">
+                    <div className="text-wrapper">
+                    {user?.username || 'Profile'} ▼
+                    </div>
+                </button>
+                </div>
             )}
-          </div>
+            </div>
+
         </div>
       </div>
 

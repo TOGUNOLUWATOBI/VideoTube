@@ -13,12 +13,12 @@ export default function VideoPlayerPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  // Discord / comment state
   const [discordMessages, setDiscordMessages] = useState([]);
   const [discordLoading, setDiscordLoading] = useState(false);
   const [discordError, setDiscordError] = useState(null);
   const [discordChannelId, setDiscordChannelId] = useState(null);
 
-  // message box state
   const [newMessage, setNewMessage] = useState("");
   const [sendingMessage, setSendingMessage] = useState(false);
   const [sendError, setSendError] = useState(null);
@@ -27,22 +27,29 @@ export default function VideoPlayerPage() {
   useEffect(() => {
     const fetchVideos = async () => {
       try {
-        if (!authUtils.isAuthenticated()) {
-          navigate('/Auth');
-          return;
-        }
-        const response = await authUtils.authenticatedFetch(
-          API_ENDPOINTS.UPLOAD.VIDEOS,
-          { method: "GET" }
-        );
-        if (!response.ok) {
-          if (response.status === 401) {
-            authUtils.removeToken();
-            navigate('/Auth');
-            return;
+        const isAuthenticated = authUtils.isAuthenticated();
+        let response;
+
+        if (isAuthenticated) {
+          // Fetch all videos user has access to (private + public)
+          response = await authUtils.authenticatedFetch(
+            API_ENDPOINTS.UPLOAD.VIDEOS,
+            { method: "GET" }
+          );
+          if (!response.ok) {
+            if (response.status === 401) {
+              authUtils.removeToken();
+              response = await fetch(API_ENDPOINTS.UPLOAD.PUBLIC_VIDEOS);
+            } else {
+              throw new Error("Failed to get videos");
+            }
           }
-          throw new Error("Failed to get videos");
+        } else {
+          // Unauthenticated users: only public videos
+          response = await fetch(API_ENDPOINTS.UPLOAD.PUBLIC_VIDEOS);
+          if (!response.ok) throw new Error("Failed to get public videos");
         }
+
         const data = await response.json();
         setVideos(data.videos || []);
       } catch (err) {
@@ -54,7 +61,7 @@ export default function VideoPlayerPage() {
     fetchVideos();
   }, [navigate]);
 
-  // Fetch video stream URLs when a video is selected
+  // Fetch video URLs when a video is selected
   const handleVideoSelect = async (video) => {
     setSelectedVideo(video);
     setVideoUrls(null);
@@ -71,37 +78,49 @@ export default function VideoPlayerPage() {
     }
 
     try {
-      const response = await authUtils.authenticatedFetch(
-        API_ENDPOINTS.UPLOAD.STREAM_URLS(video.id),
-        { method: "GET" }
-      );
+      const isAuthenticated = authUtils.isAuthenticated();
+      let response;
+
+      if (isAuthenticated) {
+        response = await authUtils.authenticatedFetch(
+          API_ENDPOINTS.UPLOAD.STREAM_URLS(video.id),
+          { method: "GET" }
+        );
+      } else {
+        response = await fetch(API_ENDPOINTS.UPLOAD.STREAM_URLS(video.id));
+      }
+
       if (!response.ok) {
+        if (response.status === 403) throw new Error("This is a private video. Please log in to view it.");
         throw new Error("Failed to get video URLs");
       }
+
       const data = await response.json();
       setVideoUrls(data.urls);
       setError(null);
 
-      // Fetch Discord channel ID and messages once immediately (polling useEffect will handle repeats)
-      await fetchDiscordChannel(video.title);
+      // Only fetch Discord messages if video is public
+      if (video.is_public) {
+        await fetchDiscordChannel(video.title);
+      }
     } catch (err) {
       setError(err.message);
     }
   };
 
-  // Fetch Discord channel ID and messages
+  // Fetch Discord messages for a given video
   const fetchDiscordChannel = async (videoTitle) => {
     try {
       setDiscordLoading(true);
       setDiscordError(null);
 
-      // Get channel_id by video title
+      // Get channel ID by video title
       const channelResponse = await fetch(`http://localhost:18080/channel-by-title?title=${encodeURIComponent(videoTitle)}`);
-      if (!channelResponse.ok) {
-        throw new Error("Failed to get Discord channel ID");
-      }
+      if (!channelResponse.ok) throw new Error("Failed to get Discord channel ID");
+
       const channelData = await channelResponse.json();
       const channel_id = channelData?.channel_id;
+
       if (!channel_id) {
         setDiscordMessages([]);
         setDiscordError("No channel associated with this video.");
@@ -111,49 +130,40 @@ export default function VideoPlayerPage() {
 
       setDiscordChannelId(channel_id);
 
-      // Get messages by channel_id
+      // Get messages only for public videos
       const messagesResponse = await fetch(`http://localhost:18080/messages?channel_id=${channel_id}`);
-      if (!messagesResponse.ok) {
-        throw new Error("Failed to get Discord messages");
-      }
-      const messagesData = await messagesResponse.json();
+      if (!messagesResponse.ok) throw new Error("Failed to get Discord messages");
 
+      const messagesData = await messagesResponse.json();
       const messages = Array.isArray(messagesData)
         ? messagesData
         : (Array.isArray(messagesData?.messages) ? messagesData.messages : []);
-      console.log("Fetched discord messages:", messages);
+
       setDiscordMessages(messages);
     } catch (err) {
       setDiscordError(err.message || "Unknown error");
-      console.error("Error fetching Discord messages:", err);
-      setDiscordMessages([]); // fallback 
+      setDiscordMessages([]);
       setDiscordChannelId(null);
     } finally {
       setDiscordLoading(false);
     }
   };
 
-  // Poll while a video is selected
+  // Poll messages while a public video is selected
   useEffect(() => {
-    if (!selectedVideo) return;
+    if (!selectedVideo || !selectedVideo.is_public) return;
 
-    console.log('Start polling discord messages for', selectedVideo.title);
-
-    // fetch immediately then poll
     fetchDiscordChannel(selectedVideo.title);
     const intervalId = setInterval(() => {
       fetchDiscordChannel(selectedVideo.title);
     }, 50000);
 
-    return () => {
-      clearInterval(intervalId);
-      console.log('Stopped polling for', selectedVideo.title);
-    };
+    return () => clearInterval(intervalId);
   }, [selectedVideo]);
 
   const safeMessages = Array.isArray(discordMessages) ? discordMessages : [];
 
-  // Send message to backend -> Discord (bot posts message prefixed by username)
+  // Send message to Discord (only for public videos)
   const handleSendMessage = async (e) => {
     e.preventDefault();
     setSendError(null);
@@ -162,16 +172,22 @@ export default function VideoPlayerPage() {
       setSendError("Message cannot be empty");
       return;
     }
+
     if (!discordChannelId) {
       setSendError("No Discord channel associated with this video.");
       return;
     }
+
     if (!authUtils.isAuthenticated()) {
       setSendError("You must be logged in to send messages.");
       return;
     }
 
-    // Get user display name from authUtils if available, otherwise use fallback
+    if (!selectedVideo.is_public) {
+      setSendError("Cannot send messages for private videos.");
+      return;
+    }
+
     const user = authUtils.getUser ? authUtils.getUser() : null;
     const username = user?.username || user?.name || "Anonymous";
 
@@ -179,12 +195,10 @@ export default function VideoPlayerPage() {
       channel_id: discordChannelId,
       content: newMessage.trim(),
       author: username,
-      // optional: video_title: selectedVideo?.title
     };
 
     setSendingMessage(true);
 
-    // optimistic update: append to messages so UI feels snappy
     const optimistic = {
       id: `optim-${Date.now()}`,
       author: username,
@@ -196,7 +210,6 @@ export default function VideoPlayerPage() {
     setNewMessage("");
 
     try {
-      // Use your authenticated fetch helper so token is sent
       const response = await authUtils.authenticatedFetch(
         `http://localhost:18080/send-message`,
         {
@@ -211,12 +224,9 @@ export default function VideoPlayerPage() {
         throw new Error(errData?.message || "Failed to send message");
       }
 
-      // Refresh messages from server to get canonical list
       await fetchDiscordChannel(selectedVideo.title);
     } catch (err) {
-      console.error("Send message error:", err);
       setSendError(err.message || "Failed to send message");
-      // rollback optimistic update: remove the optimistic message
       setDiscordMessages((prev) => prev.filter(m => !m.id?.startsWith?.("optim-")));
     } finally {
       setSendingMessage(false);
@@ -238,20 +248,24 @@ export default function VideoPlayerPage() {
           </div>
         </div>
       </div>
+
       <div className="content">
-        <h2>Your Videos</h2>
+        <h2>{authUtils.isAuthenticated() ? 'Your Videos' : 'Public Videos'}</h2>
+
         {isLoading ? (
-          <p className="loading">Loading your videos</p>
+          <p className="loading">Loading videos...</p>
         ) : error ? (
           <p className="error-message">{error}</p>
         ) : videos.length === 0 ? (
           <div className="empty-state">
             <div className="empty-state-icon">🎬</div>
             <h3>No videos yet</h3>
-            <p>Start by uploading your first video</p>
-            <button onClick={() => navigate('/Upload')} className="hero-btn">
-              Upload Your First Video
-            </button>
+            <p>{authUtils.isAuthenticated() ? 'Start by uploading your first video' : 'No public videos available yet'}</p>
+            {authUtils.isAuthenticated() && (
+              <button onClick={() => navigate('/Upload')} className="hero-btn">
+                Upload Your First Video
+              </button>
+            )}
           </div>
         ) : (
           <div className="video-container">
@@ -263,24 +277,27 @@ export default function VideoPlayerPage() {
                   className={`video-item ${selectedVideo?.id === video.id ? "selected" : ""}`}
                   onClick={() => handleVideoSelect(video)}
                 >
-                  <strong>{video.title}</strong>
+                  <div>
+                    <strong>{video.title}</strong>
+                    {!video.is_public && <span style={{ marginLeft: '8px', fontSize: '0.9em' }}>🔒</span>}
+                  </div>
                   <span className={`video-status ${video.status}`}>
                     {video.status === 'ready' ? '✓ Ready' :
-                     video.status === 'transcoding' ? '⏳ Transcoding' :
-                     '⏸ Pending'}
+                     video.status === 'processing' ? '⏳ Processing' :
+                     video.status === 'queued' ? '⏸ Queued' :
+                     video.status}
                   </span>
                 </div>
               ))}
             </div>
+
             {/* Video player */}
             {selectedVideo && (
               <div className="video-player">
                 <h3>{selectedVideo.title}</h3>
 
-                {/* Video player */}
                 {videoUrls ? (
                   <>
-                    {/* Quality selector */}
                     <div className="quality-selector">
                       <label>Quality:</label>
                       <select
@@ -310,93 +327,98 @@ export default function VideoPlayerPage() {
                     </div>
                   </>
                 ) : (
-                  <div>
-                    <p>
-                      {selectedVideo.status === 'transcoding'
-                        ? '🎬 Your video is being transcoded into multiple qualities. This usually takes 1-3 minutes. Please check back soon!'
-                        : selectedVideo.status === 'pending'
-                        ? '⏳ Video is queued for transcoding. Processing will start shortly.'
-                        : `Video is ${selectedVideo.status}. Please wait for transcoding to complete.`
-                      }
-                    </p>
-                  </div>
+                  <p>{selectedVideo.status === 'transcoding'
+                    ? '🎬 Your video is being transcoded. Please check back soon!'
+                    : selectedVideo.status === 'pending'
+                    ? '⏳ Video is queued for transcoding.'
+                    : `Video is ${selectedVideo.status}. Please wait.`}</p>
                 )}
 
-                {/* --- Message composer box (nice card) --- */}
-<div className="message-composer">
-  <div className="composer-header">
-    <div>
-      <div className="composer-title">Send a message</div>
-    </div>
-    <div className="sending-indicator">
-      {sendingMessage ? "Sending..." : discordChannelId ? "Connected" : "No channel"}
-    </div>
-  </div>
-
-  <form onSubmit={handleSendMessage} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-    <textarea
-      className="composer-textarea"
-      value={newMessage}
-      onChange={(e) => setNewMessage(e.target.value)}
-      placeholder={discordChannelId ? "Write a message for the associated Discord channel..." : "No Discord channel associated with this video."}
-      rows={3}
-      disabled={!discordChannelId || sendingMessage}
-    />
-
-    <div className="composer-actions">
-      <div className="composer-helpers">
-        <span style={{color: 'var(--text-light)'}}>{sendError ? sendError : ""}</span>
-      </div>
-
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button
-          type="button"
-          onClick={() => setNewMessage("")}
-          disabled={sendingMessage}
-          className="btn btn-secondary"
-          aria-label="Cancel message"
-        >
-          Cancel
-        </button>
-        <button
-          type="submit"
-          disabled={!discordChannelId || sendingMessage || !newMessage.trim()}
-          className="btn btn-primary"
-          aria-label="Send to Discord"
-        >
-          {sendingMessage ? "Sending..." : "Send to Discord"}
-        </button>
-      </div>
-    </div>
-  </form>
-</div>
-
-
-                {/* Discord messages section */}
-                <div className="discord-messages">
-                  <h4>Discord Discussion</h4>
-                  {discordLoading ? (
-                    <p>Loading messages...</p>
-                  ) : discordError ? (
-                    <p className="error-message">{discordError}</p>
-                  ) : safeMessages.length === 0 ? (
-                    <p>No messages yet. Be the first to comment!</p>
-                  ) : (
-                    <div className="message-grid">
-                      {safeMessages.map((msg, index) => (
-                        <div key={msg.id || index} className="message-card">
-                          <div className="message-header">
-                            <span className="message-author">{msg.author}</span>
-                            <span className="message-date">
-                              {new Date(msg.timestamp).toLocaleString()}
-                            </span>
-                          </div>
-                          <p className="message-content">{msg.content}</p>
-                        </div>
-                      ))}
+                {/* Message composer and Discord messages */}
+                {selectedVideo.is_public && (
+                  <>
+                  <div style={{ marginBottom: 20, marginTop:20 }}>
+                    <a
+                      href={`https://discord.com/channels/1430203860458147933/${discordChannelId}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn-primary"
+                    >
+                      Open Discord Channel
+                    </a>
                     </div>
-                  )}
-                </div>
+                    <div className="message-composer">
+                      <div className="composer-header">
+                        <div className="composer-title">Send a message</div>
+                        <div className="sending-indicator">
+                          {sendingMessage ? "Sending..." : discordChannelId ? "Connected" : "No channel"}
+                        </div>
+                      </div>
+
+                      <form onSubmit={handleSendMessage} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                        <textarea
+                          className="composer-textarea"
+                          value={newMessage}
+                          onChange={(e) => setNewMessage(e.target.value)}
+                          placeholder={discordChannelId ? "Write a message..." : "No Discord channel."}
+                          rows={3}
+                          disabled={!discordChannelId || sendingMessage}
+                        />
+
+                        <div className="composer-actions">
+                          <div className="composer-helpers">
+                            <span style={{color: 'var(--text-light)'}}>{sendError ? sendError : ""}</span>
+                          </div>
+
+                          <div style={{ display: 'flex', gap: 8 }}>
+                            <button
+                              type="button"
+                              onClick={() => setNewMessage("")}
+                              disabled={sendingMessage}
+                              className="btn btn-secondary"
+                              aria-label="Cancel message"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={!discordChannelId || sendingMessage || !newMessage.trim()}
+                              className="btn btn-primary"
+                              aria-label="Send to Discord"
+                            >
+                              {sendingMessage ? "Sending..." : "Send to Discord"}
+                            </button>
+                          </div>
+                        </div>
+                      </form>
+                    </div>
+
+                    <div className="discord-messages">
+                      <h4>Discord Discussion</h4>
+                      {discordLoading ? (
+                        <p>Loading messages...</p>
+                      ) : discordError ? (
+                        <p className="error-message">{discordError}</p>
+                      ) : safeMessages.length === 0 ? (
+                        <p>No messages yet. Be the first to comment!</p>
+                      ) : (
+                        <div className="message-grid">
+                          {safeMessages.map((msg, index) => (
+                            <div key={msg.id || index} className="message-card">
+                              <div className="message-header">
+                                <span className="message-author">{msg.author}</span>
+                                <span className="message-date">
+                                  {new Date(msg.timestamp).toLocaleString()}
+                                </span>
+                              </div>
+                              <p className="message-content">{msg.content}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
               </div>
             )}
           </div>

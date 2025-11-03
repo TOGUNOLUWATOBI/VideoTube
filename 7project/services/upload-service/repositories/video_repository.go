@@ -12,6 +12,8 @@ type VideoRepository interface {
 	Update(video *models.Video) error
 	Delete(id string) error
 	GetWithTranscodeJob(id string) (*models.Video, error)
+	GetPublicVideos() ([]*models.Video, error)
+	GetAllPublicAndUserVideos(userID string) ([]*models.Video, error)
 }
 
 type videoRepository struct {
@@ -56,4 +58,16 @@ func (r *videoRepository) GetWithTranscodeJob(id string) (*models.Video, error) 
 		return nil, err
 	}
 	return &video, nil
+}
+
+func (r *videoRepository) GetPublicVideos() ([]*models.Video, error) {
+	var videos []*models.Video
+	err := r.db.Where("is_public = ?", true).Order("created_at DESC").Find(&videos).Error
+	return videos, err
+}
+
+func (r *videoRepository) GetAllPublicAndUserVideos(userID string) ([]*models.Video, error) {
+	var videos []*models.Video
+	err := r.db.Where("is_public = ? OR user_id = ?", true, userID).Order("created_at DESC").Find(&videos).Error
+	return videos, err
 }

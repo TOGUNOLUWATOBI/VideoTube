@@ -1,7 +1,7 @@
 // API Configuration
 const API_CONFIG = {
-  AUTH_SERVICE_URL: 'http://localhost:8081',
-  UPLOAD_SERVICE_URL: 'http://localhost:8082',
+  AUTH_SERVICE_URL: 'https://35.223.255.239.nip.io',
+  UPLOAD_SERVICE_URL: 'https://35.223.255.239.nip.io',
   VIDEO_SERVICE_URL: 'http://localhost:8083', // for future use
 };
 
@@ -26,6 +26,7 @@ export const API_ENDPOINTS = {
   UPLOAD: {
     VIDEO: `${API_CONFIG.UPLOAD_SERVICE_URL}/api/v1/upload/video`,
     VIDEOS: `${API_CONFIG.UPLOAD_SERVICE_URL}/api/v1/upload/videos`,
+    PUBLIC_VIDEOS: `${API_CONFIG.UPLOAD_SERVICE_URL}/api/v1/upload/public-videos`,
     VIDEO_BY_ID: (id) => `${API_CONFIG.UPLOAD_SERVICE_URL}/api/v1/upload/video/${id}`,
     STREAM_URLS: (id) => `${API_CONFIG.UPLOAD_SERVICE_URL}/api/v1/upload/video/${id}/stream-urls`,
     DELETE_VIDEO: (id) => `${API_CONFIG.UPLOAD_SERVICE_URL}/api/v1/upload/video/${id}`,
@@ -33,4 +34,3 @@ export const API_ENDPOINTS = {
 };
 
 export default API_CONFIG;
-

@@ -5,6 +5,13 @@
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>frontend</title>
+    <script>
+      // Inject environment variables at runtime
+      // API_BASE_URL can be set by deployment scripts, otherwise falls back to window.location.origin
+      window.ENV = {
+        API_BASE_URL: ''  // Empty string will cause fallback to window.location.origin
+      };
+    </script>
   </head>
   <body>
     <div id="root"></div>

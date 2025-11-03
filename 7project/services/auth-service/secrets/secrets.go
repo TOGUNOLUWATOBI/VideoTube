@@ -15,10 +15,22 @@ import (
 // Requires GOOGLE_PROJECT_ID environment variable to be set
 // For Docker: Also requires GOOGLE_APPLICATION_CREDENTIALS_JSON with service account key JSON
 func GetSecret(secretName string, fallbackEnvVar string, defaultValue string) string {
-	// Require GOOGLE_PROJECT_ID to be set
+	// Check if GOOGLE_PROJECT_ID is set
 	projectID := os.Getenv("GOOGLE_PROJECT_ID")
 	if projectID == "" {
-		log.Fatalf("GOOGLE_PROJECT_ID environment variable must be set")
+		// If no project ID, fall back to environment variable or default value
+		if fallbackEnvVar != "" {
+			if envValue := os.Getenv(fallbackEnvVar); envValue != "" {
+				log.Printf("GOOGLE_PROJECT_ID not set, using environment variable %s", fallbackEnvVar)
+				return envValue
+			}
+		}
+		if defaultValue != "" {
+			log.Printf("GOOGLE_PROJECT_ID not set, using default value for %s", secretName)
+			return defaultValue
+		}
+		log.Printf("Warning: GOOGLE_PROJECT_ID not set and no fallback for %s", secretName)
+		return ""
 	}
 
 	// Access Secret Manager
@@ -39,7 +51,20 @@ func GetSecret(secretName string, fallbackEnvVar string, defaultValue string) st
 	}
 
 	if err != nil {
-		log.Fatalf("Failed to create Secret Manager client: %v", err)
+		log.Printf("Failed to create Secret Manager client: %v", err)
+		// Fall back to environment variable or default value
+		if fallbackEnvVar != "" {
+			if envValue := os.Getenv(fallbackEnvVar); envValue != "" {
+				log.Printf("Falling back to environment variable %s", fallbackEnvVar)
+				return envValue
+			}
+		}
+		if defaultValue != "" {
+			log.Printf("Using default value for %s", secretName)
+			return defaultValue
+		}
+		log.Printf("Warning: Failed to get secret %s and no fallback available", secretName)
+		return ""
 	}
 	defer client.Close()
 
@@ -54,11 +79,19 @@ func GetSecret(secretName string, fallbackEnvVar string, defaultValue string) st
 	result, err := client.AccessSecretVersion(ctx, req)
 	if err != nil {
 		log.Printf("Failed to access secret %s: %v", secretName, err)
+		// Fall back to environment variable or default value
+		if fallbackEnvVar != "" {
+			if envValue := os.Getenv(fallbackEnvVar); envValue != "" {
+				log.Printf("Using environment variable %s as fallback", fallbackEnvVar)
+				return envValue
+			}
+		}
 		if defaultValue != "" {
 			log.Printf("Using default value for %s", secretName)
 			return defaultValue
 		}
-		log.Fatalf("Required secret %s not found in Secret Manager and no default value provided", secretName)
+		log.Printf("Warning: Required secret %s not found and no fallback available", secretName)
+		return ""
 	}
 
 	secretValue := string(result.Payload.Data)

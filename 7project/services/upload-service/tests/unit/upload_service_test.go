@@ -77,6 +77,32 @@ func (m *mockVideoRepository) GetWithTranscodeJob(id string) (*models.Video, err
 	return m.GetByID(id)
 }
 
+func (m *mockVideoRepository) GetAllPublicAndUserVideos(userID string) ([]*models.Video, error) {
+	if m.shouldFail {
+		return nil, errors.New("database error")
+	}
+	var videos []*models.Video
+	for _, video := range m.videos {
+		if video.IsPublic || video.UserID == userID {
+			videos = append(videos, video)
+		}
+	}
+	return videos, nil
+}
+
+func (m *mockVideoRepository) GetPublicVideos() ([]*models.Video, error) {
+	if m.shouldFail {
+		return nil, errors.New("database error")
+	}
+	var videos []*models.Video
+	for _, video := range m.videos {
+		if video.IsPublic {
+			videos = append(videos, video)
+		}
+	}
+	return videos, nil
+}
+
 type mockTranscodeRepository struct {
 	shouldFail bool
 	jobs       map[string]*models.TranscodeJob
@@ -125,6 +151,18 @@ func (m *mockTranscodeRepository) GetByID(id string) (*models.TranscodeJob, erro
 		return nil, errors.New("job not found")
 	}
 	return job, nil
+}
+
+func (m *mockTranscodeRepository) GetByGoogleJobName(googleJobName string) (*models.TranscodeJob, error) {
+	if m.shouldFail {
+		return nil, errors.New("database error")
+	}
+	for _, job := range m.jobs {
+		if job.GoogleJobName == googleJobName {
+			return job, nil
+		}
+	}
+	return nil, errors.New("job not found")
 }
 
 func (m *mockTranscodeRepository) GetByGoogleJobID(googleJobID string) (*models.TranscodeJob, error) {
@@ -186,7 +224,9 @@ func TestUploadService(t *testing.T) {
 			UserID: uuid.New().String(),
 			Title:  "Test Video",
 		}
-		videoRepo.Create(testVideo)
+		if err := videoRepo.Create(testVideo); err != nil {
+			t.Fatalf("Failed to create test video: %v", err)
+		}
 
 		// Test get video
 		video, err := uploadService.GetVideo(context.Background(), testVideo.ID)
@@ -222,8 +262,12 @@ func TestUploadService(t *testing.T) {
 			Title:  "Test Video 2",
 		}
 
-		videoRepo.Create(video1)
-		videoRepo.Create(video2)
+		if err := videoRepo.Create(video1); err != nil {
+			t.Fatalf("Failed to create test video 1: %v", err)
+		}
+		if err := videoRepo.Create(video2); err != nil {
+			t.Fatalf("Failed to create test video 2: %v", err)
+		}
 
 		// Test get user videos
 		videos, err := uploadService.GetUserVideos(context.Background(), userID)
@@ -252,7 +296,9 @@ func TestUploadService(t *testing.T) {
 			Title:  "Test Video",
 			Status: models.VideoStatusQueued,
 		}
-		videoRepo.Create(testVideo)
+		if err := videoRepo.Create(testVideo); err != nil {
+			t.Fatalf("Failed to create test video: %v", err)
+		}
 
 		// Test update status
 		err := uploadService.UpdateVideoStatus(context.Background(), testVideo.ID, models.VideoStatusProcessing)

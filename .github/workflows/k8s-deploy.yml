@@ -175,10 +175,10 @@ jobs:
 
       - name: Deploy Ingress and Services
         run: |
-          echo "Deploying Traefik Ingress Controller..."
-          kubectl apply -f 7project/ingress-setup.yaml || true
+          echo "Deploying Ingress..."
+          kubectl apply -f 7project/ingress.yaml || true
           
-          # Wait for traefik to be ready
+          # Wait for ingress to be ready
           sleep 10
 
       - name: Get deployment status
@@ -195,18 +195,18 @@ jobs:
           kubectl get ingress -n ${{ env.K8S_NAMESPACE }} || echo "No ingress configured"
           echo ""
           
-          # Get LoadBalancer IP
+          # Get Ingress IP
           echo "=== Access Information ==="
-          LB_IP=$(kubectl get svc traefik -n traefik -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || echo "pending")
-          echo "LoadBalancer IP: $LB_IP"
+          INGRESS_IP=$(kubectl get ingress videotube-ingress -n ${{ env.K8S_NAMESPACE }} -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || echo "pending")
+          echo "Ingress IP: $INGRESS_IP"
           echo ""
           
-          if [ "$LB_IP" != "pending" ] && [ -n "$LB_IP" ]; then
-            echo "🌐 Application URL: https://$LB_IP"
-            echo "🔐 Auth Service: https://$LB_IP/api/v1/auth"
-            echo "📤 Upload Service: https://$LB_IP/api/v1/upload"
+          if [ "$INGRESS_IP" != "pending" ] && [ -n "$INGRESS_IP" ]; then
+            echo "🌐 Application URL: https://$INGRESS_IP.nip.io"
+            echo "🔐 Auth Service: https://$INGRESS_IP.nip.io/api/v1/auth"
+            echo "📤 Upload Service: https://$INGRESS_IP.nip.io/api/v1/upload"
           else
-            echo "⏳ LoadBalancer IP is still pending..."
+            echo "⏳ Ingress IP is still pending..."
           fi
 
       - name: Create deployment summary
@@ -225,12 +225,12 @@ jobs:
           echo "- ✅ Frontend" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           
-          LB_IP=$(kubectl get svc traefik -n traefik -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || echo "")
-          if [ -n "$LB_IP" ]; then
+          INGRESS_IP=$(kubectl get ingress videotube-ingress -n ${{ env.K8S_NAMESPACE }} -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || echo "")
+          if [ -n "$INGRESS_IP" ]; then
             echo "### 🌐 Access URLs" >> $GITHUB_STEP_SUMMARY
-            echo "- Application: https://$LB_IP" >> $GITHUB_STEP_SUMMARY
-            echo "- Auth API: https://$LB_IP/api/v1/auth" >> $GITHUB_STEP_SUMMARY
-            echo "- Upload API: https://$LB_IP/api/v1/upload" >> $GITHUB_STEP_SUMMARY
+            echo "- Application: https://$INGRESS_IP.nip.io" >> $GITHUB_STEP_SUMMARY
+            echo "- Auth API: https://$INGRESS_IP.nip.io/api/v1/auth" >> $GITHUB_STEP_SUMMARY
+            echo "- Upload API: https://$INGRESS_IP.nip.io/api/v1/upload" >> $GITHUB_STEP_SUMMARY
           fi
 
   health-check:
@@ -272,23 +272,23 @@ jobs:
       - name: Test service endpoints
         continue-on-error: true
         run: |
-          # Get LoadBalancer IP
-          LB_IP=$(kubectl get svc traefik -n traefik -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || echo "")
+          # Get Ingress IP
+          INGRESS_IP=$(kubectl get ingress videotube-ingress -n ${{ env.K8S_NAMESPACE }} -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || echo "")
           
-          if [ -n "$LB_IP" ]; then
-            echo "Testing endpoints at $LB_IP..."
+          if [ -n "$INGRESS_IP" ]; then
+            echo "Testing endpoints at $INGRESS_IP..."
             
             # Test auth health
             echo "Testing Auth Service..."
-            curl -k -f "https://$LB_IP/api/v1/auth/health" || echo "Auth service not ready"
+            curl -k -f "https://$INGRESS_IP.nip.io/api/v1/auth/healthz" || echo "Auth service not ready"
             
-            # Test upload health
+            # Test upload health  
             echo "Testing Upload Service..."
-            curl -k -f "https://$LB_IP/api/v1/upload/health" || echo "Upload service not ready"
+            curl -k -f "https://$INGRESS_IP.nip.io/api/v1/upload/healthz" || echo "Upload service not ready"
             
             # Test frontend
             echo "Testing Frontend..."
-            curl -k -f "https://$LB_IP/" || echo "Frontend not ready"
+            curl -k -f "https://$INGRESS_IP.nip.io/" || echo "Frontend not ready"
           else
-            echo "LoadBalancer IP not available yet"
+            echo "Ingress IP not available yet"
           fi

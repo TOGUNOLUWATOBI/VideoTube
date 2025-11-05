@@ -115,7 +115,7 @@ export default function VideoPlayerPage() {
       setDiscordError(null);
 
       // Get channel ID by video title
-      const channelResponse = await fetch(`http://localhost:18080/channel-by-title?title=${encodeURIComponent(videoTitle)}`);
+      const channelResponse = await fetch(API_ENDPOINTS.COMMENT.CHANNEL_BY_TITLE(videoTitle));
       if (!channelResponse.ok) throw new Error("Failed to get Discord channel ID");
 
       const channelData = await channelResponse.json();
@@ -131,7 +131,7 @@ export default function VideoPlayerPage() {
       setDiscordChannelId(channel_id);
 
       // Get messages only for public videos
-      const messagesResponse = await fetch(`http://localhost:18080/messages?channel_id=${channel_id}`);
+      const messagesResponse = await fetch(API_ENDPOINTS.COMMENT.MESSAGES_BY_CHANNEL(channel_id));
       if (!messagesResponse.ok) throw new Error("Failed to get Discord messages");
 
       const messagesData = await messagesResponse.json();
@@ -211,7 +211,7 @@ export default function VideoPlayerPage() {
 
     try {
       const response = await authUtils.authenticatedFetch(
-        `http://localhost:18080/send-message`,
+        API_ENDPOINTS.COMMENT.SEND_MESSAGE,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },

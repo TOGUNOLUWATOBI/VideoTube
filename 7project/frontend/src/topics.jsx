@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from 'react-router-dom';
 import { authUtils } from './utils/auth.js';
+import { API_ENDPOINTS } from './config/api.js';
 import "./style.css";
 
 export default function Topics() {
@@ -31,7 +32,7 @@ export default function Topics() {
       const organizedMessages = { sports: [], art: [], gaming: [] };
 
       for (const topic of topics) {
-        const response = await fetch(`http://localhost:18080/messages?topic=${topic}`);
+        const response = await fetch(API_ENDPOINTS.COMMENT.MESSAGES_BY_TOPIC(topic));
         if (!response.ok) {
           throw new Error(`HTTP error! status: ${response.status}`);
         }

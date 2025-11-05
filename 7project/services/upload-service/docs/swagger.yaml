@@ -1,4 +1,54 @@
 definitions:
+  controllers.ErrorResponse:
+    properties:
+      error:
+        example: Invalid request parameters
+        type: string
+    type: object
+  controllers.PaginationInfo:
+    properties:
+      limit:
+        example: 10
+        type: integer
+      page:
+        example: 1
+        type: integer
+      total:
+        example: 42
+        type: integer
+      total_pages:
+        example: 5
+        type: integer
+    type: object
+  controllers.StreamURLsResponse:
+    properties:
+      expires_in:
+        example: 24 hours
+        type: string
+      is_public:
+        example: true
+        type: boolean
+      status:
+        example: ready
+        type: string
+      title:
+        example: My Awesome Video
+        type: string
+      urls:
+        $ref: '#/definitions/models.TranscodedURLs'
+      video_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+    type: object
+  controllers.VideoListResponse:
+    properties:
+      pagination:
+        $ref: '#/definitions/controllers.PaginationInfo'
+      videos:
+        items:
+          $ref: '#/definitions/models.Video'
+        type: array
+    type: object
   models.TranscodeJob:
     properties:
       created_at:
@@ -88,12 +138,18 @@ definitions:
         type: string
       id:
         type: string
+      is_public:
+        description: Public by default (set in application code)
+        type: boolean
       original_url:
         type: string
       resolution:
         type: string
       status:
         $ref: '#/definitions/models.VideoStatus'
+      thumbnail_url:
+        description: Thumbnail image URL
+        type: string
       title:
         type: string
       transcode_job:
@@ -146,57 +202,90 @@ paths:
       summary: Health Check
       tags:
       - Health
+  /api/v1/upload/public-videos:
+    get:
+      description: Get all public videos (no authentication required). Returns paginated
+        list of videos with thumbnails.
+      parameters:
+      - default: 1
+        description: 'Page number (min: 1)'
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - default: 10
+        description: 'Items per page (min: 1, max: 100)'
+        in: query
+        maximum: 100
+        minimum: 1
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: List of public videos with pagination info
+          schema:
+            $ref: '#/definitions/controllers.VideoListResponse'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
+      summary: Get Public Videos
+      tags:
+      - Upload
   /api/v1/upload/video:
     post:
       consumes:
       - multipart/form-data
-      description: Upload a video file for processing and transcoding
+      description: 'Upload a video file for processing and transcoding. Supports MP4,
+        AVI, MOV, MKV formats. Max size: 500MB. The video will be transcoded into
+        multiple qualities (1080p, 720p, 480p, 360p) for adaptive streaming.'
       parameters:
-      - description: Video file
+      - description: Video file (MP4, AVI, MOV, MKV)
         in: formData
         name: file
         required: true
         type: file
       - description: Video title
+        example: '"My Awesome Video"'
         in: formData
         name: title
         required: true
         type: string
       - description: Video description
+        example: '"This is a sample video description"'
         in: formData
         name: description
         type: string
+      - description: 'Whether the video is public (default: true)'
+        example: true
+        in: formData
+        name: is_public
+        type: boolean
       produces:
       - application/json
       responses:
         "201":
-          description: Created
+          description: Video uploaded successfully and transcoding started
           schema:
             $ref: '#/definitions/models.Video'
         "400":
-          description: Bad Request
+          description: Invalid file, format not supported, or file too large
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/controllers.ErrorResponse'
         "401":
-          description: Unauthorized
+          description: Unauthorized - invalid or missing JWT token
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/controllers.ErrorResponse'
         "413":
-          description: Request Entity Too Large
+          description: File size exceeds maximum allowed (500MB)
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/controllers.ErrorResponse'
         "500":
-          description: Internal Server Error
+          description: Internal server error during upload or transcoding
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/controllers.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Upload Video
@@ -256,9 +345,10 @@ paths:
       tags:
       - Upload
     get:
-      description: Get video details by ID
+      description: Get video details by ID including transcoding status and available
+        quality options. Returns pre-signed thumbnail URL valid for 7 days.
       parameters:
-      - description: Video ID
+      - description: Video ID (UUID format)
         in: path
         name: id
         required: true
@@ -267,33 +357,25 @@ paths:
       - application/json
       responses:
         "200":
-          description: OK
+          description: Video details retrieved successfully
           schema:
             $ref: '#/definitions/models.Video'
         "400":
-          description: Bad Request
+          description: Invalid video ID format
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/controllers.ErrorResponse'
         "401":
-          description: Unauthorized
+          description: Unauthorized - invalid or missing JWT token
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/controllers.ErrorResponse'
         "404":
-          description: Not Found
+          description: Video not found
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/controllers.ErrorResponse'
         "500":
-          description: Internal Server Error
+          description: Internal server error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/controllers.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Get Video
@@ -301,9 +383,12 @@ paths:
       - Upload
   /api/v1/upload/video/{id}/stream-urls:
     get:
-      description: Get fresh signed URLs for streaming all quality versions of a video
+      description: Get fresh pre-signed URLs (valid for 24 hours) for streaming all
+        available quality versions of a video. Returns URLs for 1080p, 720p, 480p,
+        360p, and thumbnail. For private videos, requires authentication as the video
+        owner.
       parameters:
-      - description: Video ID
+      - description: Video ID (UUID format)
         in: path
         name: id
         required: true
@@ -312,125 +397,71 @@ paths:
       - application/json
       responses:
         "200":
-          description: OK
+          description: Stream URLs generated successfully
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/controllers.StreamURLsResponse'
         "400":
-          description: Bad Request
+          description: Invalid video ID or video not ready for streaming
           schema:
-            additionalProperties:
-              type: string
-            type: object
-        "401":
-          description: Unauthorized
+            $ref: '#/definitions/controllers.ErrorResponse'
+        "403":
+          description: Access denied - private video or not the owner
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/controllers.ErrorResponse'
         "404":
-          description: Not Found
+          description: Video not found
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/controllers.ErrorResponse'
         "500":
-          description: Internal Server Error
+          description: Failed to generate stream URLs
           schema:
-            additionalProperties:
-              type: string
-            type: object
-      security:
-      - BearerAuth: []
+            $ref: '#/definitions/controllers.ErrorResponse'
       summary: Get Video Stream URLs
       tags:
       - Upload
   /api/v1/upload/videos:
     get:
-      description: Get all videos uploaded by the authenticated user
+      description: Get paginated list of all videos uploaded by the authenticated
+        user, ordered by creation date (newest first). Includes transcoding status
+        and thumbnail URLs.
       parameters:
       - default: 1
-        description: Page number
+        description: 'Page number (min: 1)'
         in: query
+        minimum: 1
         name: page
         type: integer
       - default: 10
-        description: Items per page
+        description: 'Items per page (min: 1, max: 100)'
         in: query
+        maximum: 100
+        minimum: 1
         name: limit
         type: integer
       produces:
       - application/json
       responses:
         "200":
-          description: OK
+          description: List of user videos with pagination info
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/controllers.VideoListResponse'
         "400":
-          description: Bad Request
+          description: Invalid pagination parameters
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/controllers.ErrorResponse'
         "401":
-          description: Unauthorized
+          description: Unauthorized - invalid or missing JWT token
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/controllers.ErrorResponse'
         "500":
-          description: Internal Server Error
+          description: Internal server error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/controllers.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Get User Videos
       tags:
       - Upload
-  /api/v1/upload/webhook/transcoding:
-    post:
-      consumes:
-      - application/json
-      description: Receive webhook notifications from Google Transcoder
-      parameters:
-      - description: Webhook signature
-        in: header
-        name: X-Webhook-Signature
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-        "400":
-          description: Bad Request
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-        "401":
-          description: Unauthorized
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-        "500":
-          description: Internal Server Error
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-      summary: Transcoding Webhook
-      tags:
-      - Webhook
 securityDefinitions:
   BearerAuth:
     description: Type "Bearer" followed by a space and JWT token.

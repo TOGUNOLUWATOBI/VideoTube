@@ -4,6 +4,7 @@ import (
 	"github.com/gin-contrib/cors"
 	"github.com/gin-contrib/secure"
 	"github.com/gin-gonic/gin"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"gorm.io/gorm"
 
 	"upload/config"
@@ -20,6 +21,9 @@ import (
 // SetupRouter configures the Gin router with all the API endpoints
 func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 	r := gin.Default()
+
+	// Add Prometheus metrics middleware
+	r.Use(middleware.PrometheusMiddleware("upload-service"))
 
 	// CORS configuration
 	corsConfig := cors.DefaultConfig()
@@ -90,6 +94,9 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 
 	// Swagger documentation
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+
+	// Prometheus metrics endpoint
+	r.GET("/metrics", gin.WrapH(promhttp.Handler()))
 
 	return r
 }

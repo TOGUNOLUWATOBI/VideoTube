@@ -30,20 +30,20 @@ type UploadVideoRequest struct {
 }
 
 // @Summary Upload Video
-// @Description Upload a video file for processing and transcoding
+// @Description Upload a video file for processing and transcoding. Supports MP4, AVI, MOV, MKV formats. Max size: 500MB. The video will be transcoded into multiple qualities (1080p, 720p, 480p, 360p) for adaptive streaming.
 // @Tags Upload
 // @Accept multipart/form-data
 // @Produce json
 // @Security BearerAuth
-// @Param file formData file true "Video file"
-// @Param title formData string true "Video title"
-// @Param description formData string false "Video description"
-// @Param is_public formData boolean false "Whether the video is public (default: true)"
-// @Success 201 {object} models.Video
-// @Failure 400 {object} map[string]string
-// @Failure 401 {object} map[string]string
-// @Failure 413 {object} map[string]string
-// @Failure 500 {object} map[string]string
+// @Param file formData file true "Video file (MP4, AVI, MOV, MKV)"
+// @Param title formData string true "Video title" example("My Awesome Video")
+// @Param description formData string false "Video description" example("This is a sample video description")
+// @Param is_public formData boolean false "Whether the video is public (default: true)" example(true)
+// @Success 201 {object} models.Video "Video uploaded successfully and transcoding started"
+// @Failure 400 {object} ErrorResponse "Invalid file, format not supported, or file too large"
+// @Failure 401 {object} ErrorResponse "Unauthorized - invalid or missing JWT token"
+// @Failure 413 {object} ErrorResponse "File size exceeds maximum allowed (500MB)"
+// @Failure 500 {object} ErrorResponse "Internal server error during upload or transcoding"
 // @Router /api/v1/upload/video [post]
 func (uc *UploadController) UploadVideo(c *gin.Context) {
 	// Get user ID from middleware
@@ -120,16 +120,16 @@ func (uc *UploadController) UploadVideo(c *gin.Context) {
 }
 
 // @Summary Get Video
-// @Description Get video details by ID
+// @Description Get video details by ID including transcoding status and available quality options. Returns pre-signed thumbnail URL valid for 7 days.
 // @Tags Upload
 // @Produce json
 // @Security BearerAuth
-// @Param id path string true "Video ID"
-// @Success 200 {object} models.Video
-// @Failure 400 {object} map[string]string
-// @Failure 401 {object} map[string]string
-// @Failure 404 {object} map[string]string
-// @Failure 500 {object} map[string]string
+// @Param id path string true "Video ID (UUID format)"
+// @Success 200 {object} models.Video "Video details retrieved successfully"
+// @Failure 400 {object} ErrorResponse "Invalid video ID format"
+// @Failure 401 {object} ErrorResponse "Unauthorized - invalid or missing JWT token"
+// @Failure 404 {object} ErrorResponse "Video not found"
+// @Failure 500 {object} ErrorResponse "Internal server error"
 // @Router /api/v1/upload/video/{id} [get]
 func (uc *UploadController) GetVideo(c *gin.Context) {
 	videoID := c.Param("id")
@@ -158,16 +158,16 @@ func (uc *UploadController) GetVideo(c *gin.Context) {
 }
 
 // @Summary Get User Videos
-// @Description Get all videos uploaded by the authenticated user
+// @Description Get paginated list of all videos uploaded by the authenticated user, ordered by creation date (newest first). Includes transcoding status and thumbnail URLs.
 // @Tags Upload
 // @Produce json
 // @Security BearerAuth
-// @Param page query int false "Page number" default(1)
-// @Param limit query int false "Items per page" default(10)
-// @Success 200 {object} map[string]interface{}
-// @Failure 400 {object} map[string]string
-// @Failure 401 {object} map[string]string
-// @Failure 500 {object} map[string]string
+// @Param page query int false "Page number (min: 1)" default(1) minimum(1)
+// @Param limit query int false "Items per page (min: 1, max: 100)" default(10) minimum(1) maximum(100)
+// @Success 200 {object} VideoListResponse "List of user videos with pagination info"
+// @Failure 400 {object} ErrorResponse "Invalid pagination parameters"
+// @Failure 401 {object} ErrorResponse "Unauthorized - invalid or missing JWT token"
+// @Failure 500 {object} ErrorResponse "Internal server error"
 // @Router /api/v1/upload/videos [get]
 func (uc *UploadController) GetUserVideos(c *gin.Context) {
 	// Get user ID from middleware
@@ -299,13 +299,13 @@ func (uc *UploadController) HealthCheck(c *gin.Context) {
 }
 
 // @Summary Get Public Videos
-// @Description Get all public videos (no authentication required)
+// @Description Get all public videos (no authentication required). Returns paginated list of videos with thumbnails.
 // @Tags Upload
 // @Produce json
-// @Param page query int false "Page number" default(1)
-// @Param limit query int false "Items per page" default(10)
-// @Success 200 {object} map[string]interface{}
-// @Failure 500 {object} map[string]string
+// @Param page query int false "Page number (min: 1)" default(1) minimum(1)
+// @Param limit query int false "Items per page (min: 1, max: 100)" default(10) minimum(1) maximum(100)
+// @Success 200 {object} VideoListResponse "List of public videos with pagination info"
+// @Failure 500 {object} ErrorResponse "Internal server error"
 // @Router /api/v1/upload/public-videos [get]
 func (uc *UploadController) GetPublicVideos(c *gin.Context) {
 	// Parse pagination parameters
@@ -363,15 +363,15 @@ func (uc *UploadController) GetPublicVideos(c *gin.Context) {
 }
 
 // @Summary Get Video Stream URLs
-// @Description Get fresh signed URLs for streaming all quality versions of a video
+// @Description Get fresh pre-signed URLs (valid for 24 hours) for streaming all available quality versions of a video. Returns URLs for 1080p, 720p, 480p, 360p, and thumbnail. For private videos, requires authentication as the video owner.
 // @Tags Upload
 // @Produce json
-// @Param id path string true "Video ID"
-// @Success 200 {object} map[string]interface{}
-// @Failure 400 {object} map[string]string
-// @Failure 403 {object} map[string]string
-// @Failure 404 {object} map[string]string
-// @Failure 500 {object} map[string]string
+// @Param id path string true "Video ID (UUID format)"
+// @Success 200 {object} StreamURLsResponse "Stream URLs generated successfully"
+// @Failure 400 {object} ErrorResponse "Invalid video ID or video not ready for streaming"
+// @Failure 403 {object} ErrorResponse "Access denied - private video or not the owner"
+// @Failure 404 {object} ErrorResponse "Video not found"
+// @Failure 500 {object} ErrorResponse "Failed to generate stream URLs"
 // @Router /api/v1/upload/video/{id}/stream-urls [get]
 func (uc *UploadController) GetVideoStreamURLs(c *gin.Context) {
 	videoID := c.Param("id")
@@ -392,20 +392,21 @@ func (uc *UploadController) GetVideoStreamURLs(c *gin.Context) {
 	// Get video with transcode job
 	video, err := uc.uploadService.GetVideo(c.Request.Context(), videoID)
 	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Video not found"})
+		if contains(err.Error(), "not found") {
+			c.JSON(http.StatusNotFound, gin.H{"error": "Video not found"})
+		} else {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get video"})
+		}
 		return
 	}
 
-	// Check access permissions
-	isOwner := userIDStr != "" && video.UserID == userIDStr
-
-	// If video is private and user is not the owner, deny access
-	if !video.IsPublic && !isOwner {
-		c.JSON(http.StatusForbidden, gin.H{"error": "This is a private video. You don't have access."})
+	// For private videos, check if the requester is the owner
+	if !video.IsPublic && video.UserID != userIDStr {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Access denied - private video or not the owner"})
 		return
 	}
 
-	// Check if video is ready
+	// Check if video is ready for streaming
 	if video.Status != models.VideoStatusReady {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"error":  "Video is not ready for streaming",
@@ -414,28 +415,25 @@ func (uc *UploadController) GetVideoStreamURLs(c *gin.Context) {
 		return
 	}
 
-	// Get fresh signed URLs
-	urls, err := uc.uploadService.GetVideoStreamURLs(c.Request.Context(), videoID)
+	// Get stream URLs for all qualities
+	streamURLs, err := uc.uploadService.GetVideoStreamURLs(c.Request.Context(), videoID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to generate stream URLs"})
 		return
 	}
 
-	// Create response with proper URL encoding
-	// Use PureJSON to prevent HTML escaping of special characters in URLs
 	response := map[string]interface{}{
 		"video_id":   videoID,
 		"title":      video.Title,
 		"status":     video.Status,
 		"is_public":  video.IsPublic,
-		"urls":       urls,
+		"urls":       streamURLs,
 		"expires_in": "24 hours",
 	}
 
 	c.PureJSON(http.StatusOK, response)
 }
 
-// Helper function to check if a string contains a substring
 func contains(s, substr string) bool {
 	return strings.Contains(s, substr)
 }

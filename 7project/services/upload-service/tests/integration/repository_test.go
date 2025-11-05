@@ -14,19 +14,21 @@ import (
 
 // SQLite-compatible test models
 type TestVideo struct {
-	ID          string             `gorm:"primaryKey" json:"id"`
-	UserID      string             `gorm:"not null;index" json:"user_id"`
-	Title       string             `gorm:"not null" json:"title"`
-	Description string             `json:"description"`
-	Filename    string             `gorm:"not null" json:"filename"`
-	OriginalURL string             `json:"original_url"`
-	Status      models.VideoStatus `gorm:"default:'queued'" json:"status"`
-	FileSize    int64              `gorm:"not null" json:"file_size"`
-	Duration    int64              `json:"duration"`
-	Format      string             `json:"format"`
-	Resolution  string             `json:"resolution"`
-	CreatedAt   time.Time          `json:"created_at"`
-	UpdatedAt   time.Time          `json:"updated_at"`
+	ID           string             `gorm:"primaryKey" json:"id"`
+	UserID       string             `gorm:"not null;index" json:"user_id"`
+	Title        string             `gorm:"not null" json:"title"`
+	Description  string             `json:"description"`
+	Filename     string             `gorm:"not null" json:"filename"`
+	OriginalURL  string             `json:"original_url"`
+	Status       models.VideoStatus `gorm:"default:'queued'" json:"status"`
+	IsPublic     bool               `gorm:"not null" json:"is_public"`
+	ThumbnailURL string             `json:"thumbnail_url,omitempty"`
+	FileSize     int64              `gorm:"not null" json:"file_size"`
+	Duration     int64              `json:"duration"`
+	Format       string             `json:"format"`
+	Resolution   string             `json:"resolution"`
+	CreatedAt    time.Time          `json:"created_at"`
+	UpdatedAt    time.Time          `json:"updated_at"`
 }
 
 func (TestVideo) TableName() string {

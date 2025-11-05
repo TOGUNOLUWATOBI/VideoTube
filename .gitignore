@@ -36,3 +36,6 @@ node_modules/
 **/service-account*.json
 github-actions-key.json
 7project/github-actions-key.json
+
+# Project planning (local only)
+7project/TODO.md

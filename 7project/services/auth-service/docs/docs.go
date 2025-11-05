@@ -88,8 +88,11 @@ const docTemplate = `{
             }
         },
         "/api/v1/auth/google/callback": {
-            "get": {
-                "description": "Handles Google OAuth callback and returns JWT",
+            "post": {
+                "description": "Exchanges authorization code for JWT tokens",
+                "consumes": [
+                    "application/json"
+                ],
                 "produces": [
                     "application/json"
                 ],
@@ -97,6 +100,20 @@ const docTemplate = `{
                     "OAuth"
                 ],
                 "summary": "Google OAuth Callback",
+                "parameters": [
+                    {
+                        "description": "Authorization code and state",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -127,7 +144,7 @@ const docTemplate = `{
         },
         "/api/v1/auth/google/login": {
             "get": {
-                "description": "Redirects to Google OAuth login page",
+                "description": "Redirects to Google OAuth login page. Frontend should redirect user to this endpoint to initiate Google authentication.",
                 "produces": [
                     "application/json"
                 ],
@@ -137,9 +154,15 @@ const docTemplate = `{
                 "summary": "Google OAuth Login",
                 "responses": {
                     "307": {
-                        "description": "Redirect",
+                        "description": "Redirect to Google OAuth page",
                         "schema": {
                             "type": "string"
+                        }
+                    },
+                    "500": {
+                        "description": "OAuth configuration error",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
                         }
                     }
                 }
@@ -170,7 +193,7 @@ const docTemplate = `{
         },
         "/api/v1/auth/login": {
             "post": {
-                "description": "Authenticate user with email and password. Returns JWT tokens.",
+                "description": "Authenticate user with email and password. Returns access token, refresh token, and user information. The access token expires in 15 minutes, refresh token in 7 days.",
                 "consumes": [
                     "application/json"
                 ],
@@ -194,44 +217,38 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "OK",
+                        "description": "Login successful - returns tokens and user info",
                         "schema": {
                             "$ref": "#/definitions/services.LoginResult"
                         }
                     },
                     "400": {
-                        "description": "Bad Request",
+                        "description": "Invalid request body",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/controllers.ErrorResponse"
                         }
                     },
                     "401": {
-                        "description": "Unauthorized",
+                        "description": "Invalid credentials or email not verified",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/controllers.ErrorResponse"
                         }
                     },
                     "500": {
-                        "description": "Internal Server Error",
+                        "description": "Internal server error",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/controllers.ErrorResponse"
                         }
                     }
                 }
             }
         },
         "/api/v1/auth/microsoft/callback": {
-            "get": {
-                "description": "Handles Microsoft OAuth callback and returns JWT",
+            "post": {
+                "description": "Exchanges authorization code for JWT tokens",
+                "consumes": [
+                    "application/json"
+                ],
                 "produces": [
                     "application/json"
                 ],
@@ -239,6 +256,20 @@ const docTemplate = `{
                     "OAuth"
                 ],
                 "summary": "Microsoft OAuth Callback",
+                "parameters": [
+                    {
+                        "description": "Authorization code and state",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -269,7 +300,7 @@ const docTemplate = `{
         },
         "/api/v1/auth/microsoft/login": {
             "get": {
-                "description": "Redirects to Microsoft OAuth login page",
+                "description": "Returns Microsoft OAuth URL for frontend to use",
                 "produces": [
                     "application/json"
                 ],
@@ -278,10 +309,13 @@ const docTemplate = `{
                 ],
                 "summary": "Microsoft OAuth Login",
                 "responses": {
-                    "307": {
-                        "description": "Redirect",
+                    "200": {
+                        "description": "OK",
                         "schema": {
-                            "type": "string"
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
                         }
                     }
                 }
@@ -576,7 +610,7 @@ const docTemplate = `{
         },
         "/api/v1/auth/signup": {
             "post": {
-                "description": "Register a new user with username, email, and password. Sends email verification.",
+                "description": "Register a new user with username, email, and password. Sends an email verification link to the provided email address.",
                 "consumes": [
                     "application/json"
                 ],
@@ -600,37 +634,27 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "201": {
-                        "description": "Created",
+                        "description": "User created successfully",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/controllers.SignUpResponse"
                         }
                     },
                     "400": {
-                        "description": "Bad Request",
+                        "description": "Invalid request body or validation error",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/controllers.ErrorResponse"
                         }
                     },
                     "409": {
-                        "description": "Conflict",
+                        "description": "User already exists",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/controllers.ErrorResponse"
                         }
                     },
                     "500": {
-                        "description": "Internal Server Error",
+                        "description": "Internal server error",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/controllers.ErrorResponse"
                         }
                     }
                 }
@@ -702,6 +726,15 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "controllers.ErrorResponse": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "type": "string",
+                    "example": "Invalid request parameters"
+                }
+            }
+        },
         "controllers.ForgotPasswordInput": {
             "type": "object",
             "required": [
@@ -764,6 +797,22 @@ const docTemplate = `{
                 }
             }
         },
+        "controllers.SignUpResponse": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string",
+                    "example": "User created successfully. Please check your email for verification."
+                },
+                "user": {
+                    "$ref": "#/definitions/controllers.UserSummary"
+                },
+                "user_id": {
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
+                }
+            }
+        },
         "controllers.UpdateProfileInput": {
             "type": "object",
             "properties": {
@@ -772,6 +821,23 @@ const docTemplate = `{
                 },
                 "username": {
                     "type": "string"
+                }
+            }
+        },
+        "controllers.UserSummary": {
+            "type": "object",
+            "properties": {
+                "email": {
+                    "type": "string",
+                    "example": "john@example.com"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
+                },
+                "username": {
+                    "type": "string",
+                    "example": "johndoe"
                 }
             }
         },

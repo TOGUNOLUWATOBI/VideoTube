@@ -17,12 +17,11 @@ RUN go mod download
 COPY . .
 
 # CRITICAL STEP: Generate the Swagger docs
-# This runs `swag init` inside the container's build environment
 RUN go install github.com/swaggo/swag/cmd/swag@latest
 RUN go generate ./...
 
-# Build the application
-RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o main .
+# Build the application with simpler flags to avoid compiler crashes
+RUN CGO_ENABLED=0 go build -o main .
 
 # Use alpine for final image
 FROM alpine:latest
@@ -35,9 +34,6 @@ WORKDIR /root/
 
 # Copy the binary from builder
 COPY --from=builder /app/main .
-
-# Copy environment files
-COPY --from=builder /app/.env.example .
 
 # Expose port
 EXPOSE 8082

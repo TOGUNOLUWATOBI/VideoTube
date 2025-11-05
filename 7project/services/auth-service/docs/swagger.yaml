@@ -1,4 +1,10 @@
 definitions:
+  controllers.ErrorResponse:
+    properties:
+      error:
+        example: Invalid request parameters
+        type: string
+    type: object
   controllers.ForgotPasswordInput:
     properties:
       email:
@@ -41,11 +47,34 @@ definitions:
     - password
     - username
     type: object
+  controllers.SignUpResponse:
+    properties:
+      message:
+        example: User created successfully. Please check your email for verification.
+        type: string
+      user:
+        $ref: '#/definitions/controllers.UserSummary'
+      user_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+    type: object
   controllers.UpdateProfileInput:
     properties:
       avatar_url:
         type: string
       username:
+        type: string
+    type: object
+  controllers.UserSummary:
+    properties:
+      email:
+        example: john@example.com
+        type: string
+      id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      username:
+        example: johndoe
         type: string
     type: object
   controllers.VerifyEmailInput:
@@ -146,8 +175,19 @@ paths:
       tags:
       - Auth
   /api/v1/auth/google/callback:
-    get:
-      description: Handles Google OAuth callback and returns JWT
+    post:
+      consumes:
+      - application/json
+      description: Exchanges authorization code for JWT tokens
+      parameters:
+      - description: Authorization code and state
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties:
+            type: string
+          type: object
       produces:
       - application/json
       responses:
@@ -172,14 +212,19 @@ paths:
       - OAuth
   /api/v1/auth/google/login:
     get:
-      description: Redirects to Google OAuth login page
+      description: Redirects to Google OAuth login page. Frontend should redirect
+        user to this endpoint to initiate Google authentication.
       produces:
       - application/json
       responses:
         "307":
-          description: Redirect
+          description: Redirect to Google OAuth page
           schema:
             type: string
+        "500":
+          description: OAuth configuration error
+          schema:
+            $ref: '#/definitions/controllers.ErrorResponse'
       summary: Google OAuth Login
       tags:
       - OAuth
@@ -202,7 +247,9 @@ paths:
     post:
       consumes:
       - application/json
-      description: Authenticate user with email and password. Returns JWT tokens.
+      description: Authenticate user with email and password. Returns access token,
+        refresh token, and user information. The access token expires in 15 minutes,
+        refresh token in 7 days.
       parameters:
       - description: Login credentials
         in: body
@@ -214,33 +261,38 @@ paths:
       - application/json
       responses:
         "200":
-          description: OK
+          description: Login successful - returns tokens and user info
           schema:
             $ref: '#/definitions/services.LoginResult'
         "400":
-          description: Bad Request
+          description: Invalid request body
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/controllers.ErrorResponse'
         "401":
-          description: Unauthorized
+          description: Invalid credentials or email not verified
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/controllers.ErrorResponse'
         "500":
-          description: Internal Server Error
+          description: Internal server error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/controllers.ErrorResponse'
       summary: Login
       tags:
       - Auth
   /api/v1/auth/microsoft/callback:
-    get:
-      description: Handles Microsoft OAuth callback and returns JWT
+    post:
+      consumes:
+      - application/json
+      description: Exchanges authorization code for JWT tokens
+      parameters:
+      - description: Authorization code and state
+        in: body
+        name: request
+        required: true
+        schema:
+          additionalProperties:
+            type: string
+          type: object
       produces:
       - application/json
       responses:
@@ -265,14 +317,16 @@ paths:
       - OAuth
   /api/v1/auth/microsoft/login:
     get:
-      description: Redirects to Microsoft OAuth login page
+      description: Returns Microsoft OAuth URL for frontend to use
       produces:
       - application/json
       responses:
-        "307":
-          description: Redirect
+        "200":
+          description: OK
           schema:
-            type: string
+            additionalProperties:
+              type: string
+            type: object
       summary: Microsoft OAuth Login
       tags:
       - OAuth
@@ -464,8 +518,8 @@ paths:
     post:
       consumes:
       - application/json
-      description: Register a new user with username, email, and password. Sends email
-        verification.
+      description: Register a new user with username, email, and password. Sends an
+        email verification link to the provided email address.
       parameters:
       - description: Sign up info
         in: body
@@ -477,28 +531,21 @@ paths:
       - application/json
       responses:
         "201":
-          description: Created
+          description: User created successfully
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/controllers.SignUpResponse'
         "400":
-          description: Bad Request
+          description: Invalid request body or validation error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/controllers.ErrorResponse'
         "409":
-          description: Conflict
+          description: User already exists
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/controllers.ErrorResponse'
         "500":
-          description: Internal Server Error
+          description: Internal server error
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/controllers.ErrorResponse'
       summary: Sign Up
       tags:
       - Auth

@@ -47,6 +47,51 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/upload/public-videos": {
+            "get": {
+                "description": "Get all public videos (no authentication required). Returns paginated list of videos with thumbnails.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Upload"
+                ],
+                "summary": "Get Public Videos",
+                "parameters": [
+                    {
+                        "minimum": 1,
+                        "type": "integer",
+                        "default": 1,
+                        "description": "Page number (min: 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "maximum": 100,
+                        "minimum": 1,
+                        "type": "integer",
+                        "default": 10,
+                        "description": "Items per page (min: 1, max: 100)",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "List of public videos with pagination info",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.VideoListResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/upload/video": {
             "post": {
                 "security": [
@@ -54,7 +99,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Upload a video file for processing and transcoding",
+                "description": "Upload a video file for processing and transcoding. Supports MP4, AVI, MOV, MKV formats. Max size: 500MB. The video will be transcoded into multiple qualities (1080p, 720p, 480p, 360p) for adaptive streaming.",
                 "consumes": [
                     "multipart/form-data"
                 ],
@@ -68,13 +113,14 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "file",
-                        "description": "Video file",
+                        "description": "Video file (MP4, AVI, MOV, MKV)",
                         "name": "file",
                         "in": "formData",
                         "required": true
                     },
                     {
                         "type": "string",
+                        "example": "\"My Awesome Video\"",
                         "description": "Video title",
                         "name": "title",
                         "in": "formData",
@@ -82,52 +128,48 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
+                        "example": "\"This is a sample video description\"",
                         "description": "Video description",
                         "name": "description",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "boolean",
+                        "example": true,
+                        "description": "Whether the video is public (default: true)",
+                        "name": "is_public",
                         "in": "formData"
                     }
                 ],
                 "responses": {
                     "201": {
-                        "description": "Created",
+                        "description": "Video uploaded successfully and transcoding started",
                         "schema": {
                             "$ref": "#/definitions/models.Video"
                         }
                     },
                     "400": {
-                        "description": "Bad Request",
+                        "description": "Invalid file, format not supported, or file too large",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/controllers.ErrorResponse"
                         }
                     },
                     "401": {
-                        "description": "Unauthorized",
+                        "description": "Unauthorized - invalid or missing JWT token",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/controllers.ErrorResponse"
                         }
                     },
                     "413": {
-                        "description": "Request Entity Too Large",
+                        "description": "File size exceeds maximum allowed (500MB)",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/controllers.ErrorResponse"
                         }
                     },
                     "500": {
-                        "description": "Internal Server Error",
+                        "description": "Internal server error during upload or transcoding",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/controllers.ErrorResponse"
                         }
                     }
                 }
@@ -140,7 +182,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Get video details by ID",
+                "description": "Get video details by ID including transcoding status and available quality options. Returns pre-signed thumbnail URL valid for 7 days.",
                 "produces": [
                     "application/json"
                 ],
@@ -151,7 +193,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Video ID",
+                        "description": "Video ID (UUID format)",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -159,45 +201,33 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "OK",
+                        "description": "Video details retrieved successfully",
                         "schema": {
                             "$ref": "#/definitions/models.Video"
                         }
                     },
                     "400": {
-                        "description": "Bad Request",
+                        "description": "Invalid video ID format",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/controllers.ErrorResponse"
                         }
                     },
                     "401": {
-                        "description": "Unauthorized",
+                        "description": "Unauthorized - invalid or missing JWT token",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/controllers.ErrorResponse"
                         }
                     },
                     "404": {
-                        "description": "Not Found",
+                        "description": "Video not found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/controllers.ErrorResponse"
                         }
                     },
                     "500": {
-                        "description": "Internal Server Error",
+                        "description": "Internal server error",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/controllers.ErrorResponse"
                         }
                     }
                 }
@@ -285,12 +315,7 @@ const docTemplate = `{
         },
         "/api/v1/upload/video/{id}/stream-urls": {
             "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Get fresh signed URLs for streaming all quality versions of a video",
+                "description": "Get fresh pre-signed URLs (valid for 24 hours) for streaming all available quality versions of a video. Returns URLs for 1080p, 720p, 480p, 360p, and thumbnail. For private videos, requires authentication as the video owner.",
                 "produces": [
                     "application/json"
                 ],
@@ -301,7 +326,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Video ID",
+                        "description": "Video ID (UUID format)",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -309,46 +334,33 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "OK",
+                        "description": "Stream URLs generated successfully",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/controllers.StreamURLsResponse"
                         }
                     },
                     "400": {
-                        "description": "Bad Request",
+                        "description": "Invalid video ID or video not ready for streaming",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/controllers.ErrorResponse"
                         }
                     },
-                    "401": {
-                        "description": "Unauthorized",
+                    "403": {
+                        "description": "Access denied - private video or not the owner",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/controllers.ErrorResponse"
                         }
                     },
                     "404": {
-                        "description": "Not Found",
+                        "description": "Video not found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/controllers.ErrorResponse"
                         }
                     },
                     "500": {
-                        "description": "Internal Server Error",
+                        "description": "Failed to generate stream URLs",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/controllers.ErrorResponse"
                         }
                     }
                 }
@@ -361,7 +373,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Get all videos uploaded by the authenticated user",
+                "description": "Get paginated list of all videos uploaded by the authenticated user, ordered by creation date (newest first). Includes transcoding status and thumbnail URLs.",
                 "produces": [
                     "application/json"
                 ],
@@ -371,115 +383,46 @@ const docTemplate = `{
                 "summary": "Get User Videos",
                 "parameters": [
                     {
+                        "minimum": 1,
                         "type": "integer",
                         "default": 1,
-                        "description": "Page number",
+                        "description": "Page number (min: 1)",
                         "name": "page",
                         "in": "query"
                     },
                     {
+                        "maximum": 100,
+                        "minimum": 1,
                         "type": "integer",
                         "default": 10,
-                        "description": "Items per page",
+                        "description": "Items per page (min: 1, max: 100)",
                         "name": "limit",
                         "in": "query"
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "OK",
+                        "description": "List of user videos with pagination info",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/controllers.VideoListResponse"
                         }
                     },
                     "400": {
-                        "description": "Bad Request",
+                        "description": "Invalid pagination parameters",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/controllers.ErrorResponse"
                         }
                     },
                     "401": {
-                        "description": "Unauthorized",
+                        "description": "Unauthorized - invalid or missing JWT token",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/controllers.ErrorResponse"
                         }
                     },
                     "500": {
-                        "description": "Internal Server Error",
+                        "description": "Internal server error",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/upload/webhook/transcoding": {
-            "post": {
-                "description": "Receive webhook notifications from Google Transcoder",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Webhook"
-                ],
-                "summary": "Transcoding Webhook",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Webhook signature",
-                        "name": "X-Webhook-Signature",
-                        "in": "header",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/controllers.ErrorResponse"
                         }
                     }
                 }
@@ -487,6 +430,78 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "controllers.ErrorResponse": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "type": "string",
+                    "example": "Invalid request parameters"
+                }
+            }
+        },
+        "controllers.PaginationInfo": {
+            "type": "object",
+            "properties": {
+                "limit": {
+                    "type": "integer",
+                    "example": 10
+                },
+                "page": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "total": {
+                    "type": "integer",
+                    "example": 42
+                },
+                "total_pages": {
+                    "type": "integer",
+                    "example": 5
+                }
+            }
+        },
+        "controllers.StreamURLsResponse": {
+            "type": "object",
+            "properties": {
+                "expires_in": {
+                    "type": "string",
+                    "example": "24 hours"
+                },
+                "is_public": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "status": {
+                    "type": "string",
+                    "example": "ready"
+                },
+                "title": {
+                    "type": "string",
+                    "example": "My Awesome Video"
+                },
+                "urls": {
+                    "$ref": "#/definitions/models.TranscodedURLs"
+                },
+                "video_id": {
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
+                }
+            }
+        },
+        "controllers.VideoListResponse": {
+            "type": "object",
+            "properties": {
+                "pagination": {
+                    "$ref": "#/definitions/controllers.PaginationInfo"
+                },
+                "videos": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.Video"
+                    }
+                }
+            }
+        },
         "models.TranscodeJob": {
             "type": "object",
             "properties": {
@@ -616,6 +631,10 @@ const docTemplate = `{
                 "id": {
                     "type": "string"
                 },
+                "is_public": {
+                    "description": "Public by default (set in application code)",
+                    "type": "boolean"
+                },
                 "original_url": {
                     "type": "string"
                 },
@@ -624,6 +643,10 @@ const docTemplate = `{
                 },
                 "status": {
                     "$ref": "#/definitions/models.VideoStatus"
+                },
+                "thumbnail_url": {
+                    "description": "Thumbnail image URL",
+                    "type": "string"
                 },
                 "title": {
                     "type": "string"

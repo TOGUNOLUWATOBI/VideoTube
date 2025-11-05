@@ -48,15 +48,15 @@ type UpdateProfileInput struct {
 }
 
 // @Summary Sign Up
-// @Description Register a new user with username, email, and password. Sends email verification.
+// @Description Register a new user with username, email, and password. Sends an email verification link to the provided email address.
 // @Tags Auth
 // @Accept json
 // @Produce json
 // @Param input body SignUpInput true "Sign up info"
-// @Success 201 {object} map[string]interface{}
-// @Failure 400 {object} map[string]string
-// @Failure 409 {object} map[string]string
-// @Failure 500 {object} map[string]string
+// @Success 201 {object} SignUpResponse "User created successfully"
+// @Failure 400 {object} ErrorResponse "Invalid request body or validation error"
+// @Failure 409 {object} ErrorResponse "User already exists"
+// @Failure 500 {object} ErrorResponse "Internal server error"
 // @Router /api/v1/auth/signup [post]
 func (ac *AuthController) SignUp(c *gin.Context) {
 	var input SignUpInput
@@ -87,15 +87,15 @@ func (ac *AuthController) SignUp(c *gin.Context) {
 }
 
 // @Summary Login
-// @Description Authenticate user with email and password. Returns JWT tokens.
+// @Description Authenticate user with email and password. Returns access token, refresh token, and user information. The access token expires in 15 minutes, refresh token in 7 days.
 // @Tags Auth
 // @Accept json
 // @Produce json
 // @Param input body LoginInput true "Login credentials"
-// @Success 200 {object} services.LoginResult
-// @Failure 400 {object} map[string]string
-// @Failure 401 {object} map[string]string
-// @Failure 500 {object} map[string]string
+// @Success 200 {object} services.LoginResult "Login successful - returns tokens and user info"
+// @Failure 400 {object} ErrorResponse "Invalid request body"
+// @Failure 401 {object} ErrorResponse "Invalid credentials or email not verified"
+// @Failure 500 {object} ErrorResponse "Internal server error"
 // @Router /api/v1/auth/login [post]
 func (ac *AuthController) Login(c *gin.Context) {
 	var input LoginInput

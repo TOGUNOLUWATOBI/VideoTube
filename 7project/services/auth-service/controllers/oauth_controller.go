@@ -66,10 +66,11 @@ func generateStateOauthCookie(w http.ResponseWriter) string {
 }
 
 // @Summary Google OAuth Login
-// @Description Returns Google OAuth URL for frontend to use
+// @Description Redirects to Google OAuth login page. Frontend should redirect user to this endpoint to initiate Google authentication.
 // @Tags OAuth
 // @Produce json
-// @Success 200 {object} map[string]string
+// @Success 307 {string} string "Redirect to Google OAuth page"
+// @Failure 500 {object} ErrorResponse "OAuth configuration error"
 // @Router /api/v1/auth/google/login [get]
 func (oc *OAuthController) GoogleLogin(c *gin.Context) {
 	if oc.config.GoogleClientID == "" || oc.config.GoogleClientSecret == "" || oc.config.GoogleRedirectURL == "" {
@@ -81,8 +82,12 @@ func (oc *OAuthController) GoogleLogin(c *gin.Context) {
 	state := generateStateOauthCookie(c.Writer)
 	url := googleOAuthConfig.AuthCodeURL(state)
 
-	// Return the URL as JSON instead of redirecting
-	c.JSON(http.StatusOK, gin.H{
+	// Return the URL as JSON with HTML escaping disabled
+	c.Header("Content-Type", "application/json")
+	encoder := json.NewEncoder(c.Writer)
+	encoder.SetEscapeHTML(false)
+	c.Status(http.StatusOK)
+	encoder.Encode(gin.H{
 		"url":   url,
 		"state": state,
 	})
@@ -182,8 +187,12 @@ func (oc *OAuthController) MicrosoftLogin(c *gin.Context) {
 	state := generateStateOauthCookie(c.Writer)
 	url := microsoftOAuthConfig.AuthCodeURL(state)
 
-	// Return the URL as JSON instead of redirecting
-	c.JSON(http.StatusOK, gin.H{
+	// Return the URL as JSON with HTML escaping disabled
+	c.Header("Content-Type", "application/json")
+	encoder := json.NewEncoder(c.Writer)
+	encoder.SetEscapeHTML(false)
+	c.Status(http.StatusOK)
+	encoder.Encode(gin.H{
 		"url":   url,
 		"state": state,
 	})

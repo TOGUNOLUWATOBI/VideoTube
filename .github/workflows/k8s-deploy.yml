@@ -5,7 +5,7 @@ on:
     branches:
       - main
       - production
-      - deployment-update
+
   workflow_dispatch:  # Allow manual trigger
 
 env:
@@ -82,7 +82,7 @@ jobs:
         with:
           context: ${{ matrix.service.context }}
           file: ${{ matrix.service.dockerfile }}
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64  # Changed from linux/amd64,linux/arm64 for faster builds
           push: true
           tags: |
             ${{ secrets.DOCKER_USERNAME }}/${{ matrix.service.image }}:latest

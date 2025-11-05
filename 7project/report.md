@@ -7,19 +7,13 @@
 
 **Group Members**:
 
-- Student number, Romain Auchet, RomainAuchet
+- 289191, Romain Auchet, RomainAuchet
 - 292832, Oluwatobi Togun, TOGUNOLUWATOBI
 - 292667, Kedirdin Keyser, kedikeys
 
 **Brief Description**:
 
-Nowadays its common to spent most of our free time to watch videos online. 
-We get used to the confort of video streaming services like youtube, netflix, twitch... But there is some flow in theses services : too many adds, most of the content is driven by the money more thant the passion. 
-
-We want to build a video streaming services where people can share their passion and have a greater community experience than in usual website.
-We want to provide the flexibility of discord channel directly in the comment section of videos. Users can share their thoughts and interact with each other.
-
-Our objective is to get a cloud based video streaming platform that allows users to upload, process, and stream videos seamlessly from anywhere. It automatically handles video transcoding, storage, and delivery through a CDN ensuring fast and reliable playback. The platform also enables community interaction through comments, likes, and user profiles creating an engaging viewing experience. 
+Our objective is to get a cloud based video streaming platform that allows users to upload, process, and stream videos seamlessly from anywhere. It automatically handles video transcoding, storage, and delivery through a CDN ensuring fast and reliable playback. The platform also enables community interaction through a comments service creating an engaging viewing experience. 
 
 We can get a idea of our project with the following section that provide a architecture overview of the project.
 
@@ -87,9 +81,9 @@ In the next subsection we will discuss about each component and how they work.
 
 ### Components
 
- - web UI (user interface) : it's the frontend, we can see ou website with videos, login option, comments, search option, the possibilty to upload..;
+ - web UI (user interface) : it's the frontend, we can see our website with videos, login option, comments, search option, the possibilty to upload..;
  - Auth service: users identity verification and profile management
- - Comment service: Service for comments and subcomments, we decided to use discord for this component
+ - Comment service: Service for comments, we decided to use discord for this component
  - Upload service: Service for uploading images and also triggering Transcoder for video processing
  - video service: Service for retrieving video url and video metadata 
  - Transcoding service (Transcoder) : Service Provider Transcoder for converting images into different formats and qualities
@@ -105,7 +99,7 @@ Now that we have seen each component we need to get a look at what technologies 
 - **Backend**: Go
 - **Database**: PostgreSQL
 - **Cloud Services**: Google Cloud Platform, Google Cloud Storage, Cloud Run, Cloud Load Balancer
-Video Intelligence API, Transcoder API, Cloud Armor, Secret Manager, Cloud Logging, Cloud Monitoring, Cloud Trace.
+Video Intelligence API, Transcoder API, Cloud Armor, Secret Manager, Cloud Logging, Cloud Monitoring, Cloud Trace, discord API
 - **Container Orchestration**: Docker Hub, GCR, Terraform
 - **Other**: JavaScript(React), Microservices Architecture, Github, SonarQube, SonarCloud
 
@@ -121,85 +115,190 @@ All theses technologies come with some requirements. The next section will provi
 
 ### Required Software
 
-- [...] ()
-- [..;] (version X.X or higher)
-- [etc.]
+| Software | Version | Description |
+|-----------|----------|-------------|
+| **Git** | 2.30+ | For cloning the repository and version control |
+| **Docker** | 20.10+ | To build and run containers for backend and frontend services |
+| **Docker Compose** | 1.29+ | To orchestrate multiple Docker containers |
+| **Node.js** | 18+ | Required for building and running the React frontend |
+| **npm** | 8+ | Node package manager used for frontend dependencies |
+| **Go (Golang)** | 1.25+ | To build and run backend microservices |
+| **PostgreSQL** | 14+ | For local testing and database setup |
+| **Google Cloud SDK (gcloud)** | Latest | For deploying services and managing GCP resources |
+| **Terraform** | 1.5+ | For automating infrastructure deployment |
+| **k6 (optional)** | Latest | For performance and load testing |
+| **SonarCloud CLI (optional)** | Latest | For code quality analysis and reporting |
+
 
 ### Dependencies
-
 ```bash
-#
-# Docker Engine 20.10+
-# Node.js 18+
-# Go 1.25+
+The following dependencies are required for the application to run correctly:
+
+#### Frontend (React)
+Installed via `npm install`  
+- **react** — core frontend library for building the user interface  
+- **react-dom** — DOM rendering for React  
+- **axios** — HTTP client for API calls  
+- **react-router-dom** — for routing between pages  
+- **tailwindcss** — CSS framework for styling  
+- **dotenv** — for managing environment variables  
+
+#### Backend (Go)
+Installed via `go mod tidy`  
+- **github.com/gorilla/mux** — HTTP router for handling routes  
+- **github.com/dgrijalva/jwt-go** — for JSON Web Token authentication  
+- **github.com/lib/pq** — PostgreSQL database driver  
+- **cloud.google.com/go/storage** — for uploading and accessing videos in Google Cloud Storage  
+- **google.golang.org/api/transcoder/v1** — for using the GCP Transcoder API  
+- **github.com/stretchr/testify** — for unit and integration testing  
+
+#### Testing and CI/CD
+- **k6** — for performance testing  
+- **SonarCloud/SonarQube** — for static code analysis  
 ```
 To get our project working on any computer : we provide all the build instructions =>
 
 ## Build Instructions
-
+## Manually
 ### 1. Clone the Repository
 
 ```bash
+mkdir VideoTube
+cd VideoTube
 git clone https://github.com/dat515-2025/Group-20.git
-cd Group-20
 ```
 
 ### 2. Install Dependencies
-
 ```bash
 # Install dependencies
 npm install
-
-# Start development server
-npm run dev
 ```
 
 ### 3. Build the Application
+## Frontend 
 ```bash
+cd frontend
 npm run build
-```
-
-Built files will be in the `dist` directory.
-
-```bash
+#Built files will be in the `dist` directory.
 # Build the image
 docker build -t videotube-frontend .
 
-# Run the container
-docker run -p 3000:80 videotube-frontend
 ```
+## Comment service 
+```bash
+cd comment-service
+docker compose build
+```
+## Auth service
+```bash
+cd auth-service
+docker compose build
 
-The app will be available at http://localhost:3000
-
+```
+## Upload service
+```bash
+cd auth-service
+docker compose build
+```
 ### 4. Configuration
 
 ```bash
 # Any configuration steps needed
 # Environment variables to set
 # Configuration files to create
+Make sure these secrets are configured in your GitHub repository (Settings → Secrets and variables → Actions):
+Secret Name 	Description 	Already Set?
+GCP_SERVICE_ACCOUNT_KEY 	Service account JSON key 	✅
+DOCKER_USERNAME 	Docker Hub username 	✅
+DOCKER_PASSWORD 	Docker Hub password 	✅
 ```
 
 ## Deployment Instructions
 
 ### Local Deployment
-
+## Frontend
 ```bash
-# Start the frontend
+cd frontend
+# Run the container
+docker run -p 3000:80 videotube-frontend
+#Using Docker Compose
+#Start the frontend
 docker-compose up -d
-
 # View logs
 docker-compose logs -f
-
 # Stop the frontend
 docker-compose down
+#The app will be available at http://localhost:3000
+```
+## Auth service
+```bash
+cd auth-service
+
+#Using Docker Compose
+docker-compose up -d
+# View logs
+docker-compose logs -f
+# Stop the frontend
+docker-compose down
+
+```
+## Upload service
+```bash
+cd upload-service
+
+#Using Docker Compose
+docker-compose up -d
+# View logs
+docker-compose logs -f
+# Stop the frontend
+docker-compose down
+
+```
+## Comment service
+```bash
+cd comment-service
+
+#Using Docker Compose
+docker-compose up -d
+# View logs
+docker-compose logs -f
+# Stop the frontend
+docker-compose down
+
 ```
 
 
 ### Cloud Deployment
 
+
 ```bash
-# Commands for cloud deployment
-# Include any cloud-specific setup
+#we need the commands 
+
+    Build Phase 🔨
+        Builds Docker images for auth-service and upload-service
+        Pushes to Docker Hub with tags: latest and <commit-sha>
+        Uses build cache for faster builds
+
+    VM Setup Phase 🖥️
+        Creates a GCP Compute Engine VM (if it doesn't exist)
+        Instance: videotube-services
+        Zone: us-central1-a
+        Machine: e2-medium (2 vCPU, 4GB RAM)
+        OS: Ubuntu 22.04 LTS
+        Installs Docker and Docker Compose automatically
+
+    Deployment Phase 🚀
+        Creates firewall rules for ports 8081 and 8082
+        Copies docker-compose.yml and .env to the VM
+        Pulls latest Docker images
+        Starts services with docker-compose
+        Each service gets its own PostgreSQL database
+
+    Frontend Phase 🌐
+        Builds the React frontend with correct API URLs
+        Deploys to Google Cloud Storage
+        Makes it publicly accessible
+
 ```
 
 ### Verification
@@ -208,47 +307,75 @@ docker-compose down
 # Commands to verify deployment worked
 # How to check if services are running
 # Example health check endpoints
+# Test auth service
+curl http://<EXTERNAL_IP>:8081/api/v1/auth/healthz
+
+# Test upload service
+curl http://<EXTERNAL_IP>:8082/api/v1/upload/healthz
 ```
 
 ## Testing Instructions
 
+## All Tests (Recommended)
+```bash
+cd /Users/bebs/dat515-2025/Group-20/7project
+./run-tests.sh
+```
+## Auth Service Only
+```bash
+cd services/auth-service
+go test ./tests/... -v
+```
+## Upload Service Only
+```bash
+cd services/upload-service
+go test ./tests/... -v
+```
 ### Unit Tests
 
 ```bash
-# Commands to run unit tests
-# For example:
-# go test ./...
-# npm test
+go test ./tests/unit/... -v
 ```
+
 
 ### Integration Tests
 
 ```bash
-# Commands to run integration tests
-# Any setup required for integration tests
+go test ./tests/integration/... -v
 ```
 
 ### End-to-End Tests
 
 ```bash
-# Commands to run e2e tests
-# How to set up test environment
+cd tests
+go test e2e_test.go -v
 ```
-
+## API Tests
+```bash
+go test ./tests/api/... -v
+```
+## Performance Tests (requires k6):
+```bash
+cd tests/performance
+k6 run load-test.js
+```
 ## Usage Examples
 
 ### Basic Usage
 
 ```bash
 # Login to the website => call auth api
-# Upload a video => call video api
-# Comment => Discord api
+# Upload a video => call upload api
+# Watch a video =>
+# Comment => call Discord api
 ```
 
 ### Advanced Features
 
 ```bash
-# Examples showcasing advanced functionality
+# Examples showcasing advanced functionality :
+# we can comment video without using the application via discord or we can share comments via the website that will be sent to the discord
+
 ```
 
 ---
@@ -272,8 +399,8 @@ docker-compose down
 
 #### Issue 1: [Common problem]
 
-**Symptoms**: [What the user sees]
-**Solution**: [Step-by-step fix]
+**Symptoms**: discord not fetching messages (To much request to discord API)
+**Solution**: Change fetching time in frontend jsx code and/or restart the service : docker compose down, docker compose up
 
 #### Issue 2: [Another common problem]
 
@@ -290,32 +417,26 @@ docker-compose down
 
 ---
 
-## Self-Assessment Table
-
-> Be honest and detailed in your assessments.
-> This information is used for individual grading.
-> Link to the specific commit on GitHub for each contribution.
+## Progress Table
 
 | Task/Component                                                      | Assigned To | Status         | Time Spent | Difficulty | Notes       |
 | ------------------------------------------------------------------- | ----------- |----------------| ---------- | ---------- | ----------- |
-| [Project Setup & Repository]                                         | All members | ✅ Complete     | [1 hours]  | Easy    | [Any notes] |
-| [Design Document](https://github.com/dat515-2025/group-name)         | All members | ✅ Complete     | [9 hours]  | Medium     | [Any notes] |
-| [Backend API Development](https://github.com/dat515-2025/group-name) | Togun/Romain| 🔄 In Progress | [X hours]  | Hard       | [Any notes] |
-| [Database Setup & Models](https://github.com/dat515-2025/group-name) | [Name]      | 🔄 In Progress | [X hours]  | Medium     | [Any notes] |
-| [Frontend Development](https://github.com/dat515-2025/group-name)    | Romain/Togun| 🔄 In Progress | [X hours]  | Medium     | [Any notes] |
-| [Docker Configuration](https://github.com/dat515-2025/group-name)    | [Name]      | 🔄 In Progress | [X hours]  | Easy       | [Any notes] |
-| [Cloud Deployment](https://github.com/dat515-2025/group-name)        | [Name]      | 🔄 In Progress | [X hours]  | Hard       | [Any notes] |
-| [Testing Implementation](https://github.com/dat515-2025/group-name)  | [Name]      | 🔄 In Progress | [X hours]  | Medium     | [Any notes] |
-| [Documentation](https://github.com/dat515-2025/group-name)           | [Name]      | 🔄 In Progress | [X hours]  | Easy       | [Any notes] |
-| [Presentation Video](https://github.com/dat515-2025/group-name)      | [Name]      | ❌ Not Started  | [X hours]  | Medium     | [Any notes] |
+| [Project Setup & Repository]                                         | Oluwatobi/Romain | ✅ Complete     | [1 hours]  | Easy    | 3 folders : Projet / Design / Meetings |
+| [Design Document](https://github.com/dat515-2025/Group-20/tree/main/6design)         | Oluwatobi/Romain | ✅ Complete     | [9 hours]  | Medium     | We simplified our initial architecture diagram |
+| [Backend API Development](https://github.com/dat515-2025/Group-20/tree/main/7project/services) | Oluwatobi/Romain| 🔄 In Progress | [41 hours]  | Hard       | [Any notes] |
+| [Database Setup & Models](https://github.com/dat515-2025/Group-20/tree/main/7project/services) | Oluwatobi/Romain     | ✅ Complete | [X hours]  | Medium     | [Any notes] |
+| [Frontend Development](https://github.com/dat515-2025/Group-20/tree/main/7project/frontend)    | Romain/Oluwatobi| ✅ Complete | [44 hours]  | Medium     | [Any notes] |
+| [Docker Configuration](https://github.com/dat515-2025/Group-20/blob/main/.github/workflows/deploy.yml)    | Oluwatobi      | 🔄 In Progress | [X hours]  | Easy       | [Any notes] |
+| [Cloud Deployment](https://github.com/dat515-2025/Group-20/blob/main/7project/GCP_VM_DEPLOYMENT.md)        | Oluwatobi      | 🔄 In Progress | [15 hours]  | Hard       | [Any notes] |
+| [Testing Implementation](https://github.com/dat515-2025/Group-20/tree/main/7project/tests)  | Oluwatobi      | 🔄 In Progress | [7 hours]  | Medium     | [Any notes] |
+| [Documentation](https://github.com/dat515-2025/Group-20/blob/main/7project/report.md)           | Romain      | 🔄 In Progress | [5 hours]  | Easy       | [Any notes] |
+| [Presentation Video]("""")      | Romain      | ❌ Not Started  | [X hours]  | Medium     | [Any notes] |
 
 **Legend**: ✅ Complete | 🔄 In Progress | ⏳ Pending | ❌ Not Started
 
 ## Hour Sheet
 
-> Link to the specific commit on GitHub for each contribution.
-
-### [Romain]
+### [Romain AUCHET]
 
 | Date      | Activity                            | Hours      | Description                         |
 | --------- |-------------------------------------| ---------- | ----------------------------------- |
@@ -329,6 +450,12 @@ docker-compose down
 |   [20/10]    | report                              | [1.0]      | introduction and minor addition    |
 |   [21/10]    | report                              | [2.0]      | sentence for subsection, tables, and installment    |
 |   [21/10]    | Backend                             | [7.0]      | Discord Api    |
+| [22/10]    | Backend    | [2.0]      | Discord Api fetching   |
+| [29/10]    | Backend    | [10.0]      | Discord Api topics and comments section   |
+| [30/10]    | Backend    | [2.0]      | Discord Api issues fixed   |
+| [30-31/10]    | Backend/Frontend    | [3.0]      | improved comment sections   |
+| [03/11] | Frontend/Backend| [10.0] | comment sections with privacy flow and implementation with main branch|
+| [04/11] | Documentation | [2.0] | Working on report |
 
 | **Total** |                     | **[XX.X]** |                                     |
 
@@ -353,15 +480,6 @@ docker-compose down
 
 | **Total** |                                     | **[XX.X]** |                                                                                                          |
 
-### [Team Member 3 Name] (if applicable)
-
-| Date      | Activity                 | Hours      | Description                      |
-| --------- | ------------------------ | ---------- | -------------------------------- |
-| [Date]    | Database Design          | [X.X]      | Schema design and implementation |
-| [Date]    | Cloud Configuration      | [X.X]      | AWS/GCP setup and configuration  |
-| [Date]    | Performance Optimization | [X.X]      | Caching and query optimization   |
-| [Date]    | Monitoring               | [X.X]      | Logging and monitoring setup     |
-| **Total** |                          | **[XX.X]** |                                  |
 
 ### Group Total: [XXX.X] hours
 
@@ -371,31 +489,29 @@ docker-compose down
 
 ### What We Learned
 
-We learned a lot on how to implement services to use for our project.
-How to manage and deploy a cloud project, how to work with others.
+We learned a lot on how to create a cloud project.
+Using GitHub, deploying, building, using APIs, making all the services communicate – it was a rich learning experience and provided new knowledge.
+But also how to work with others on a project like this. Communications is key.
 
 ### Challenges Faced
 
-
+We had to deal with implementation problems while progressing in parallel branches: we needed to be able to adapt the changes to the latest modifications.
 
 ### If We Did This Again
 
-[What would you do differently? What worked well that you'd keep?]
+Use less branches, merge to main more often.
+Use github issues from the start. 
+
 
 ### Individual Growth
 
 #### [Romain]
-
+I understand now how different services can communicate, how to deploy a project and the importance to containerize a project to allow it to work everywhere
 
 #### [Team Member 2 Name]
 
 [Personal reflection on growth, challenges, and learning]
 
-#### [Team Member 3 Name] (if applicable)
-
-[Personal reflection on growth, challenges, and learning]
-
----
 
 **Report Completion Date**: [Date]
-**Last Updated**: 22/10/2025
+**Last Updated**: 05/11/2025

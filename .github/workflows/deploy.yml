@@ -1,441 +1,441 @@
-name: Deploy to GCP
-
-on:
-  push:
-    branches:
-      - main
-      - production
-      - feat/inital-deployment
-  workflow_dispatch:  # Allow manual trigger
-
-env:
-  PROJECT_ID: dat-515-475115
-  REGION: us-central1
-  DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-
-jobs:
-  version:
-    name: Generate Version
-    runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.version.outputs.version }}
-      version_tag: ${{ steps.version.outputs.version_tag }}
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Login to Docker Hub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
-
-      - name: Fetch latest version from Docker Hub and increment
-        id: version
-        run: |
-          echo "Fetching latest version from Docker Hub..."
-          
-          # Fetch all tags for auth service (using auth as the source of truth)
-          TAGS=$(curl -s "https://hub.docker.com/v2/repositories/${{ secrets.DOCKER_USERNAME }}/videotube-auth/tags/?page_size=100" | \
-                 jq -r '.results[].name' | \
-                 grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | \
-                 sort -V | \
-                 tail -1)
-          
-          if [ -z "$TAGS" ] || [ "$TAGS" == "null" ]; then
-            echo "No version tags found in Docker Hub, starting from 1.0.0"
-            CURRENT_VERSION="1.0.0"
-          else
-            CURRENT_VERSION="$TAGS"
-            echo "Latest version in Docker Hub: $CURRENT_VERSION"
-          fi
-          
-          # Split version into major, minor, patch
-          IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT_VERSION"
-          
-          # Increment patch version
-          PATCH=$((PATCH + 1))
-          NEW_VERSION="$MAJOR.$MINOR.$PATCH"
-          
-          echo "New version will be: $NEW_VERSION"
-          
-          # Set outputs
-          echo "version=$NEW_VERSION" >> $GITHUB_OUTPUT
-          echo "version_tag=v$NEW_VERSION" >> $GITHUB_OUTPUT
-          
-          echo "✅ Version: $NEW_VERSION"
-
-  build-and-push:
-    name: Build and Push Docker Images
-    runs-on: ubuntu-latest
-    needs: version
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Login to Docker Hub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
-
-      - name: Build and push Auth Service
-        uses: docker/build-push-action@v5
-        with:
-          context: ./7project/services/auth-service
-          file: ./7project/services/auth-service/Dockerfile
-          push: true
-          tags: |
-            ${{ secrets.DOCKER_USERNAME }}/videotube-auth:latest
-            ${{ secrets.DOCKER_USERNAME }}/videotube-auth:${{ needs.version.outputs.version }}
-            ${{ secrets.DOCKER_USERNAME }}/videotube-auth:${{ github.sha }}
-          labels: |
-            org.opencontainers.image.version=${{ needs.version.outputs.version }}
-            org.opencontainers.image.created=${{ github.event.head_commit.timestamp }}
-            org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/videotube-auth:buildcache
-          cache-to: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/videotube-auth:buildcache,mode=max
-
-      - name: Build and push Upload Service
-        uses: docker/build-push-action@v5
-        with:
-          context: ./7project/services/upload-service
-          file: ./7project/services/upload-service/Dockerfile
-          push: true
-          tags: |
-            ${{ secrets.DOCKER_USERNAME }}/videotube-upload:latest
-            ${{ secrets.DOCKER_USERNAME }}/videotube-upload:${{ needs.version.outputs.version }}
-            ${{ secrets.DOCKER_USERNAME }}/videotube-upload:${{ github.sha }}
-          labels: |
-            org.opencontainers.image.version=${{ needs.version.outputs.version }}
-            org.opencontainers.image.created=${{ github.event.head_commit.timestamp }}
-            org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/videotube-upload:buildcache
-          cache-to: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/videotube-upload:buildcache,mode=max
-
-      - name: Build and push Frontend
-        uses: docker/build-push-action@v5
-        with:
-          context: ./7project/frontend
-          file: ./7project/frontend/Dockerfile
-          push: true
-          tags: |
-            ${{ secrets.DOCKER_USERNAME }}/videotube-frontend:latest
-            ${{ secrets.DOCKER_USERNAME }}/videotube-frontend:${{ needs.version.outputs.version }}
-            ${{ secrets.DOCKER_USERNAME }}/videotube-frontend:${{ github.sha }}
-          labels: |
-            org.opencontainers.image.version=${{ needs.version.outputs.version }}
-            org.opencontainers.image.created=${{ github.event.head_commit.timestamp }}
-            org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/videotube-frontend:buildcache
-          cache-to: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/videotube-frontend:buildcache,mode=max
-
-  deploy-to-gcp:
-    name: Deploy to Google Cloud Platform
-    runs-on: ubuntu-latest
-    needs: [version, build-and-push]
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@v2
-        with:
-          credentials_json: ${{ secrets.GCP_SERVICE_ACCOUNT_KEY }}
-
-      - name: Set up Cloud SDK
-        uses: google-github-actions/setup-gcloud@v2
-        with:
-          project_id: ${{ env.PROJECT_ID }}
-
-      - name: Create or Get VM Instance
-        id: vm-setup
-        run: |
-          VM_NAME="videotube-services"
-          ZONE="${{ env.REGION }}-a"
-          
-          # Check if VM exists
-          if gcloud compute instances describe $VM_NAME --zone=$ZONE 2>/dev/null; then
-            echo "VM already exists"
-            VM_STATUS=$(gcloud compute instances describe $VM_NAME --zone=$ZONE --format='get(status)')
-            
-            if [ "$VM_STATUS" != "RUNNING" ]; then
-              echo "Starting VM..."
-              gcloud compute instances start $VM_NAME --zone=$ZONE
-              sleep 30
-            fi
-          else
-            echo "Creating new VM instance..."
-            gcloud compute instances create $VM_NAME \
-              --zone=$ZONE \
-              --machine-type=e2-medium \
-              --boot-disk-size=30GB \
-              --boot-disk-type=pd-standard \
-              --image-family=ubuntu-2204-lts \
-              --image-project=ubuntu-os-cloud \
-              --tags=http-server,https-server \
-              --metadata=startup-script='#!/bin/bash
-                # Install Docker
-                curl -fsSL https://get.docker.com -o get-docker.sh
-                sh get-docker.sh
-                usermod -aG docker $USER
-                
-                # Install Docker Compose
-                curl -L "https://github.com/docker/compose/releases/latest/download/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose
-                chmod +x /usr/local/bin/docker-compose
-                
-                # Create deployment directory
-                mkdir -p /opt/videotube
-                chown -R $USER:$USER /opt/videotube
-              '
-            
-            echo "Waiting for VM to be ready..."
-            sleep 60
-          fi
-          
-          # Create firewall rules if they don't exist
-          gcloud compute firewall-rules create allow-auth-service \
-            --allow=tcp:8081 \
-            --target-tags=http-server \
-            --description="Allow auth service traffic" \
-            --project=dat-515-475115 2>/dev/null || echo "Firewall rule already exists"
-          
-          gcloud compute firewall-rules create allow-upload-service \
-            --allow=tcp:8082 \
-            --target-tags=http-server \
-            --description="Allow upload service traffic" \
-            --project=dat-515-475115 2>/dev/null || echo "Firewall rule already exists"
-
-          gcloud compute firewall-rules create allow-frontend \
-            --allow=tcp:80 \
-            --target-tags=http-server \
-            --description="Allow frontend traffic" \
-            --project=dat-515-475115 2>/dev/null || echo "Firewall rule already exists"
-          
-          # Get external IP
-          EXTERNAL_IP=$(gcloud compute instances describe $VM_NAME --zone=$ZONE --format='get(networkInterfaces[0].accessConfigs[0].natIP)')
-          echo "external_ip=$EXTERNAL_IP" >> $GITHUB_OUTPUT
-          echo "vm_name=$VM_NAME" >> $GITHUB_OUTPUT
-          echo "zone=$ZONE" >> $GITHUB_OUTPUT
-          
-          echo "VM External IP: $EXTERNAL_IP"
-
-      - name: Deploy Services to VM
-        env:
-          VM_NAME: ${{ steps.vm-setup.outputs.vm_name }}
-          ZONE: ${{ steps.vm-setup.outputs.zone }}
-          EXTERNAL_IP: ${{ steps.vm-setup.outputs.external_ip }}
-          GCP_SA_KEY: ${{ secrets.GCP_SERVICE_ACCOUNT_KEY }}
-          VERSION: ${{ needs.version.outputs.version }}
-        run: |
-          # Deploy services: login, pull versioned images, restart containers
-          gcloud compute ssh $VM_NAME --zone=$ZONE --command="
-            echo 'Logging into Docker Hub...'
-            echo '${{ secrets.DOCKER_PASSWORD }}' | sudo docker login -u ${{ secrets.DOCKER_USERNAME }} --password-stdin
-          
-            echo 'Stopping old containers...'
-            sudo docker stop videotube-auth videotube-upload videotube-frontend 2>/dev/null || true
-            sudo docker rm videotube-auth videotube-upload videotube-frontend 2>/dev/null || true
-          
-            echo 'Pulling version $VERSION images from Docker Hub...'
-            sudo docker pull ${{ secrets.DOCKER_USERNAME }}/videotube-auth:$VERSION
-            sudo docker pull ${{ secrets.DOCKER_USERNAME }}/videotube-upload:$VERSION
-            sudo docker pull ${{ secrets.DOCKER_USERNAME }}/videotube-frontend:$VERSION
-          
-            # Also tag as latest locally
-            sudo docker tag ${{ secrets.DOCKER_USERNAME }}/videotube-auth:$VERSION ${{ secrets.DOCKER_USERNAME }}/videotube-auth:latest
-            sudo docker tag ${{ secrets.DOCKER_USERNAME }}/videotube-upload:$VERSION ${{ secrets.DOCKER_USERNAME }}/videotube-upload:latest
-            sudo docker tag ${{ secrets.DOCKER_USERNAME }}/videotube-frontend:$VERSION ${{ secrets.DOCKER_USERNAME }}/videotube-frontend:latest
-          
-            echo 'Starting Auth Service (version $VERSION)...'
-            sudo docker run -d \
-              --name videotube-auth \
-              --restart always \
-              -p 8081:8081 \
-              -e PORT=8081 \
-              -e VERSION=$VERSION \
-              -e GOOGLE_PROJECT_ID=${{ env.PROJECT_ID }} \
-              -e GOOGLE_APPLICATION_CREDENTIALS_JSON='$GCP_SA_KEY' \
-              -e SENDGRID_FROM=oltog2574@uis.no \
-              ${{ secrets.DOCKER_USERNAME }}/videotube-auth:$VERSION
-          
-            echo 'Starting Upload Service (version $VERSION)...'
-            sudo docker run -d \
-              --name videotube-upload \
-              --restart always \
-              -p 8082:8082 \
-              -e PORT=8082 \
-              -e VERSION=$VERSION \
-              -e GOOGLE_PROJECT_ID=${{ env.PROJECT_ID }} \
-              -e GOOGLE_APPLICATION_CREDENTIALS_JSON='$GCP_SA_KEY' \
-              -e GOOGLE_BUCKET_NAME=dat510-group20-testbucket \
-              -e GOOGLE_REGION=${{ env.REGION }} \
-              -e TRANSCODER_LOCATION=${{ env.REGION }} \
-              -e AUTH_SERVICE_URL=http://$EXTERNAL_IP:8081 \
-              ${{ secrets.DOCKER_USERNAME }}/videotube-upload:$VERSION
-
-            echo 'Starting Frontend (version $VERSION) on port 3000...'
-            sudo docker run -d \
-              --name videotube-frontend \
-              --restart always \
-              -p 3000:80 \
-              -e API_BASE_URL=http://$EXTERNAL_IP \
-              -e VERSION=$VERSION \
-              ${{ secrets.DOCKER_USERNAME }}/videotube-frontend:$VERSION
-          
-            echo 'Deployment successful! Services are running with version $VERSION'
-            sudo docker ps --filter name=videotube
-          "
-
-      - name: Configure Caddy
-        env:
-          VM_NAME: ${{ steps.vm-setup.outputs.vm_name }}
-          ZONE: ${{ steps.vm-setup.outputs.zone }}
-          EXTERNAL_IP: ${{ steps.vm-setup.outputs.external_ip }}
-        run: |
-          # Install and configure Caddy
-          gcloud compute ssh $VM_NAME --zone=$ZONE --command="
-            # Install Caddy if not already installed
-            if ! command -v caddy &> /dev/null; then
-              echo 'Installing Caddy...'
-              sudo apt install -y debian-keyring debian-archive-keyring apt-transport-https curl
-              curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
-              curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list
-              sudo apt update
-              sudo apt install -y caddy
-            fi
-
-            echo 'Configuring Caddyfile...'
-            echo '$EXTERNAL_IP.nip.io {' | sudo tee /etc/caddy/Caddyfile > /dev/null
-            echo '    # Route Auth Service' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
-            echo '    handle /api/v1/auth/* {' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
-            echo '        reverse_proxy localhost:8081' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
-            echo '    }' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
-            echo '' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
-            echo '    # Route Upload Service' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
-            echo '    handle /api/v1/upload/* {' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
-            echo '        reverse_proxy localhost:8082' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
-            echo '    }' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
-            echo '' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
-            echo '    # Route Frontend' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
-            echo '    handle {' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
-            echo '        reverse_proxy localhost:3000' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
-            echo '    }' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
-            echo '}' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
-
-            echo 'Reloading Caddy...'
-            sudo systemctl enable caddy
-            sudo systemctl reload caddy || sudo systemctl restart caddy
-
-            echo 'Caddy configuration complete!'
-            sudo systemctl status caddy --no-pager
-          "
-
-      - name: Wait for Services to Start
-        run: |
-          echo "Waiting for services to start..."
-          sleep 30
-
-      - name: Verify Deployment
-        env:
-          EXTERNAL_IP: ${{ steps.vm-setup.outputs.external_ip }}
-        run: |
-          echo "Testing Auth Service health check..."
-          curl -f http://$EXTERNAL_IP:8081/api/v1/auth/healthz || echo "⚠️ Auth service not responding yet"
-          
-          echo "Testing Upload Service health check..."
-          curl -f http://$EXTERNAL_IP:8082/api/v1/upload/healthz || echo "⚠️ Upload service not responding yet"
-
-          echo "Testing Frontend health check..."
-          curl -f http://$EXTERNAL_IP/ || echo "⚠️ Frontend not responding yet"
-
-      - name: Deployment Summary
-        env:
-          EXTERNAL_IP: ${{ steps.vm-setup.outputs.external_ip }}
-          VERSION: ${{ needs.version.outputs.version }}
-        run: |
-          echo "## 🚀 Deployment Successful!" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### 📦 Version Deployed: **$VERSION**" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### Service URLs:" >> $GITHUB_STEP_SUMMARY
-          echo "- **Frontend**: http://$EXTERNAL_IP.nip.io" >> $GITHUB_STEP_SUMMARY
-          echo "- **Auth Service**: http://$EXTERNAL_IP.nip.io/api/v1/auth" >> $GITHUB_STEP_SUMMARY
-          echo "- **Auth Service Swagger**: http://$EXTERNAL_IP:8081/swagger/index.html" >> $GITHUB_STEP_SUMMARY
-          echo "- **Upload Service**: http://$EXTERNAL_IP.nip.io/api/v1/upload" >> $GITHUB_STEP_SUMMARY
-          echo "- **Upload Service Swagger**: http://$EXTERNAL_IP:8082/swagger/index.html" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### 🎯 Main URL (via Caddy):" >> $GITHUB_STEP_SUMMARY
-          echo "http://$EXTERNAL_IP.nip.io" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### 🏷️ Docker Images:" >> $GITHUB_STEP_SUMMARY
-          echo "- \`${{ secrets.DOCKER_USERNAME }}/videotube-auth:$VERSION\`" >> $GITHUB_STEP_SUMMARY
-          echo "- \`${{ secrets.DOCKER_USERNAME }}/videotube-upload:$VERSION\`" >> $GITHUB_STEP_SUMMARY
-          echo "- \`${{ secrets.DOCKER_USERNAME }}/videotube-frontend:$VERSION\`" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### VM Details:" >> $GITHUB_STEP_SUMMARY
-          echo "- **Instance Name**: ${{ steps.vm-setup.outputs.vm_name }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **Zone**: ${{ steps.vm-setup.outputs.zone }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **External IP**: $EXTERNAL_IP" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### Port Mapping:" >> $GITHUB_STEP_SUMMARY
-          echo "- Frontend: Container port 80 → Host port 3000 → Caddy proxies from port 80" >> $GITHUB_STEP_SUMMARY
-          echo "- Auth: Container port 8081 → Host port 8081 → Caddy proxies /api/v1/auth/*" >> $GITHUB_STEP_SUMMARY
-          echo "- Upload: Container port 8082 → Host port 8082 → Caddy proxies /api/v1/upload/*" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### Next Steps:" >> $GITHUB_STEP_SUMMARY
-          echo "1. Update OAuth redirect URLs to use: http://$EXTERNAL_IP.nip.io/oauth-callback" >> $GITHUB_STEP_SUMMARY
-          echo "2. All services are now accessible through Caddy reverse proxy" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### SSH Access:" >> $GITHUB_STEP_SUMMARY
-          echo "\`\`\`bash" >> $GITHUB_STEP_SUMMARY
-          echo "gcloud compute ssh ${{ steps.vm-setup.outputs.vm_name }} --zone=${{ steps.vm-setup.outputs.zone }}" >> $GITHUB_STEP_SUMMARY
-          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-
-  deploy-frontend:
-    name: Deploy Frontend
-    runs-on: ubuntu-latest
-    needs: [version, deploy-to-gcp]
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/production' || github.ref == 'refs/heads/feat/inital-deployment'
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@v2
-        with:
-          credentials_json: ${{ secrets.GCP_SERVICE_ACCOUNT_KEY }}
-
-      - name: Set up Cloud SDK
-        uses: google-github-actions/setup-gcloud@v2
-
-      - name: Get VM External IP
-        id: service-urls
-        run: |
-          VM_NAME="videotube-services"
-          ZONE="${{ env.REGION }}-a"
-          EXTERNAL_IP=$(gcloud compute instances describe $VM_NAME --zone=$ZONE --format='get(networkInterfaces[0].accessConfigs[0].natIP)')
-          echo "external_ip=$EXTERNAL_IP" >> $GITHUB_OUTPUT
-          echo "Frontend URL: http://$EXTERNAL_IP"
-
-      - name: Frontend Deployment Summary
-        env:
-          VERSION: ${{ needs.version.outputs.version }}
-        run: |
-          echo "## 🌐 Frontend Deployed!" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### 📦 Version: **$VERSION**" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### 📱 Access Your App:" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "Frontend URL:" >> $GITHUB_STEP_SUMMARY
-          echo '```' >> $GITHUB_STEP_SUMMARY
-          echo "http://${{ steps.service-urls.outputs.external_ip }}" >> $GITHUB_STEP_SUMMARY
-          echo '```' >> $GITHUB_STEP_SUMMARY
+#name: Deploy to GCP
+#
+#on:
+#  push:
+#    branches:
+#      - main
+#      - production
+#      - feat/inital-deployment
+#  workflow_dispatch:  # Allow manual trigger
+#
+#env:
+#  PROJECT_ID: dat-515-475115
+#  REGION: us-central1
+#  DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+#
+#jobs:
+#  version:
+#    name: Generate Version
+#    runs-on: ubuntu-latest
+#    outputs:
+#      version: ${{ steps.version.outputs.version }}
+#      version_tag: ${{ steps.version.outputs.version_tag }}
+#
+#    steps:
+#      - name: Checkout code
+#        uses: actions/checkout@v4
+#
+#      - name: Login to Docker Hub
+#        uses: docker/login-action@v3
+#        with:
+#          username: ${{ secrets.DOCKER_USERNAME }}
+#          password: ${{ secrets.DOCKER_PASSWORD }}
+#
+#      - name: Fetch latest version from Docker Hub and increment
+#        id: version
+#        run: |
+#          echo "Fetching latest version from Docker Hub..."
+#
+#          # Fetch all tags for auth service (using auth as the source of truth)
+#          TAGS=$(curl -s "https://hub.docker.com/v2/repositories/${{ secrets.DOCKER_USERNAME }}/videotube-auth/tags/?page_size=100" | \
+#                 jq -r '.results[].name' | \
+#                 grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | \
+#                 sort -V | \
+#                 tail -1)
+#
+#          if [ -z "$TAGS" ] || [ "$TAGS" == "null" ]; then
+#            echo "No version tags found in Docker Hub, starting from 1.0.0"
+#            CURRENT_VERSION="1.0.0"
+#          else
+#            CURRENT_VERSION="$TAGS"
+#            echo "Latest version in Docker Hub: $CURRENT_VERSION"
+#          fi
+#
+#          # Split version into major, minor, patch
+#          IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT_VERSION"
+#
+#          # Increment patch version
+#          PATCH=$((PATCH + 1))
+#          NEW_VERSION="$MAJOR.$MINOR.$PATCH"
+#
+#          echo "New version will be: $NEW_VERSION"
+#
+#          # Set outputs
+#          echo "version=$NEW_VERSION" >> $GITHUB_OUTPUT
+#          echo "version_tag=v$NEW_VERSION" >> $GITHUB_OUTPUT
+#
+#          echo "✅ Version: $NEW_VERSION"
+#
+#  build-and-push:
+#    name: Build and Push Docker Images
+#    runs-on: ubuntu-latest
+#    needs: version
+#
+#    steps:
+#      - name: Checkout code
+#        uses: actions/checkout@v4
+#
+#      - name: Set up Docker Buildx
+#        uses: docker/setup-buildx-action@v3
+#
+#      - name: Login to Docker Hub
+#        uses: docker/login-action@v3
+#        with:
+#          username: ${{ secrets.DOCKER_USERNAME }}
+#          password: ${{ secrets.DOCKER_PASSWORD }}
+#
+#      - name: Build and push Auth Service
+#        uses: docker/build-push-action@v5
+#        with:
+#          context: ./7project/services/auth-service
+#          file: ./7project/services/auth-service/Dockerfile
+#          push: true
+#          tags: |
+#            ${{ secrets.DOCKER_USERNAME }}/videotube-auth:latest
+#            ${{ secrets.DOCKER_USERNAME }}/videotube-auth:${{ needs.version.outputs.version }}
+#            ${{ secrets.DOCKER_USERNAME }}/videotube-auth:${{ github.sha }}
+#          labels: |
+#            org.opencontainers.image.version=${{ needs.version.outputs.version }}
+#            org.opencontainers.image.created=${{ github.event.head_commit.timestamp }}
+#            org.opencontainers.image.revision=${{ github.sha }}
+#          cache-from: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/videotube-auth:buildcache
+#          cache-to: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/videotube-auth:buildcache,mode=max
+#
+#      - name: Build and push Upload Service
+#        uses: docker/build-push-action@v5
+#        with:
+#          context: ./7project/services/upload-service
+#          file: ./7project/services/upload-service/Dockerfile
+#          push: true
+#          tags: |
+#            ${{ secrets.DOCKER_USERNAME }}/videotube-upload:latest
+#            ${{ secrets.DOCKER_USERNAME }}/videotube-upload:${{ needs.version.outputs.version }}
+#            ${{ secrets.DOCKER_USERNAME }}/videotube-upload:${{ github.sha }}
+#          labels: |
+#            org.opencontainers.image.version=${{ needs.version.outputs.version }}
+#            org.opencontainers.image.created=${{ github.event.head_commit.timestamp }}
+#            org.opencontainers.image.revision=${{ github.sha }}
+#          cache-from: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/videotube-upload:buildcache
+#          cache-to: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/videotube-upload:buildcache,mode=max
+#
+#      - name: Build and push Frontend
+#        uses: docker/build-push-action@v5
+#        with:
+#          context: ./7project/frontend
+#          file: ./7project/frontend/Dockerfile
+#          push: true
+#          tags: |
+#            ${{ secrets.DOCKER_USERNAME }}/videotube-frontend:latest
+#            ${{ secrets.DOCKER_USERNAME }}/videotube-frontend:${{ needs.version.outputs.version }}
+#            ${{ secrets.DOCKER_USERNAME }}/videotube-frontend:${{ github.sha }}
+#          labels: |
+#            org.opencontainers.image.version=${{ needs.version.outputs.version }}
+#            org.opencontainers.image.created=${{ github.event.head_commit.timestamp }}
+#            org.opencontainers.image.revision=${{ github.sha }}
+#          cache-from: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/videotube-frontend:buildcache
+#          cache-to: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/videotube-frontend:buildcache,mode=max
+#
+#  deploy-to-gcp:
+#    name: Deploy to Google Cloud Platform
+#    runs-on: ubuntu-latest
+#    needs: [version, build-and-push]
+#
+#    steps:
+#      - name: Checkout code
+#        uses: actions/checkout@v4
+#
+#      - name: Authenticate to Google Cloud
+#        uses: google-github-actions/auth@v2
+#        with:
+#          credentials_json: ${{ secrets.GCP_SERVICE_ACCOUNT_KEY }}
+#
+#      - name: Set up Cloud SDK
+#        uses: google-github-actions/setup-gcloud@v2
+#        with:
+#          project_id: ${{ env.PROJECT_ID }}
+#
+#      - name: Create or Get VM Instance
+#        id: vm-setup
+#        run: |
+#          VM_NAME="videotube-services"
+#          ZONE="${{ env.REGION }}-a"
+#
+#          # Check if VM exists
+#          if gcloud compute instances describe $VM_NAME --zone=$ZONE 2>/dev/null; then
+#            echo "VM already exists"
+#            VM_STATUS=$(gcloud compute instances describe $VM_NAME --zone=$ZONE --format='get(status)')
+#
+#            if [ "$VM_STATUS" != "RUNNING" ]; then
+#              echo "Starting VM..."
+#              gcloud compute instances start $VM_NAME --zone=$ZONE
+#              sleep 30
+#            fi
+#          else
+#            echo "Creating new VM instance..."
+#            gcloud compute instances create $VM_NAME \
+#              --zone=$ZONE \
+#              --machine-type=e2-medium \
+#              --boot-disk-size=30GB \
+#              --boot-disk-type=pd-standard \
+#              --image-family=ubuntu-2204-lts \
+#              --image-project=ubuntu-os-cloud \
+#              --tags=http-server,https-server \
+#              --metadata=startup-script='#!/bin/bash
+#                # Install Docker
+#                curl -fsSL https://get.docker.com -o get-docker.sh
+#                sh get-docker.sh
+#                usermod -aG docker $USER
+#
+#                # Install Docker Compose
+#                curl -L "https://github.com/docker/compose/releases/latest/download/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose
+#                chmod +x /usr/local/bin/docker-compose
+#
+#                # Create deployment directory
+#                mkdir -p /opt/videotube
+#                chown -R $USER:$USER /opt/videotube
+#              '
+#
+#            echo "Waiting for VM to be ready..."
+#            sleep 60
+#          fi
+#
+#          # Create firewall rules if they don't exist
+#          gcloud compute firewall-rules create allow-auth-service \
+#            --allow=tcp:8081 \
+#            --target-tags=http-server \
+#            --description="Allow auth service traffic" \
+#            --project=dat-515-475115 2>/dev/null || echo "Firewall rule already exists"
+#
+#          gcloud compute firewall-rules create allow-upload-service \
+#            --allow=tcp:8082 \
+#            --target-tags=http-server \
+#            --description="Allow upload service traffic" \
+#            --project=dat-515-475115 2>/dev/null || echo "Firewall rule already exists"
+#
+#          gcloud compute firewall-rules create allow-frontend \
+#            --allow=tcp:80 \
+#            --target-tags=http-server \
+#            --description="Allow frontend traffic" \
+#            --project=dat-515-475115 2>/dev/null || echo "Firewall rule already exists"
+#
+#          # Get external IP
+#          EXTERNAL_IP=$(gcloud compute instances describe $VM_NAME --zone=$ZONE --format='get(networkInterfaces[0].accessConfigs[0].natIP)')
+#          echo "external_ip=$EXTERNAL_IP" >> $GITHUB_OUTPUT
+#          echo "vm_name=$VM_NAME" >> $GITHUB_OUTPUT
+#          echo "zone=$ZONE" >> $GITHUB_OUTPUT
+#
+#          echo "VM External IP: $EXTERNAL_IP"
+#
+#      - name: Deploy Services to VM
+#        env:
+#          VM_NAME: ${{ steps.vm-setup.outputs.vm_name }}
+#          ZONE: ${{ steps.vm-setup.outputs.zone }}
+#          EXTERNAL_IP: ${{ steps.vm-setup.outputs.external_ip }}
+#          GCP_SA_KEY: ${{ secrets.GCP_SERVICE_ACCOUNT_KEY }}
+#          VERSION: ${{ needs.version.outputs.version }}
+#        run: |
+#          # Deploy services: login, pull versioned images, restart containers
+#          gcloud compute ssh $VM_NAME --zone=$ZONE --command="
+#            echo 'Logging into Docker Hub...'
+#            echo '${{ secrets.DOCKER_PASSWORD }}' | sudo docker login -u ${{ secrets.DOCKER_USERNAME }} --password-stdin
+#
+#            echo 'Stopping old containers...'
+#            sudo docker stop videotube-auth videotube-upload videotube-frontend 2>/dev/null || true
+#            sudo docker rm videotube-auth videotube-upload videotube-frontend 2>/dev/null || true
+#
+#            echo 'Pulling version $VERSION images from Docker Hub...'
+#            sudo docker pull ${{ secrets.DOCKER_USERNAME }}/videotube-auth:$VERSION
+#            sudo docker pull ${{ secrets.DOCKER_USERNAME }}/videotube-upload:$VERSION
+#            sudo docker pull ${{ secrets.DOCKER_USERNAME }}/videotube-frontend:$VERSION
+#
+#            # Also tag as latest locally
+#            sudo docker tag ${{ secrets.DOCKER_USERNAME }}/videotube-auth:$VERSION ${{ secrets.DOCKER_USERNAME }}/videotube-auth:latest
+#            sudo docker tag ${{ secrets.DOCKER_USERNAME }}/videotube-upload:$VERSION ${{ secrets.DOCKER_USERNAME }}/videotube-upload:latest
+#            sudo docker tag ${{ secrets.DOCKER_USERNAME }}/videotube-frontend:$VERSION ${{ secrets.DOCKER_USERNAME }}/videotube-frontend:latest
+#
+#            echo 'Starting Auth Service (version $VERSION)...'
+#            sudo docker run -d \
+#              --name videotube-auth \
+#              --restart always \
+#              -p 8081:8081 \
+#              -e PORT=8081 \
+#              -e VERSION=$VERSION \
+#              -e GOOGLE_PROJECT_ID=${{ env.PROJECT_ID }} \
+#              -e GOOGLE_APPLICATION_CREDENTIALS_JSON='$GCP_SA_KEY' \
+#              -e SENDGRID_FROM=oltog2574@uis.no \
+#              ${{ secrets.DOCKER_USERNAME }}/videotube-auth:$VERSION
+#
+#            echo 'Starting Upload Service (version $VERSION)...'
+#            sudo docker run -d \
+#              --name videotube-upload \
+#              --restart always \
+#              -p 8082:8082 \
+#              -e PORT=8082 \
+#              -e VERSION=$VERSION \
+#              -e GOOGLE_PROJECT_ID=${{ env.PROJECT_ID }} \
+#              -e GOOGLE_APPLICATION_CREDENTIALS_JSON='$GCP_SA_KEY' \
+#              -e GOOGLE_BUCKET_NAME=dat510-group20-testbucket \
+#              -e GOOGLE_REGION=${{ env.REGION }} \
+#              -e TRANSCODER_LOCATION=${{ env.REGION }} \
+#              -e AUTH_SERVICE_URL=http://$EXTERNAL_IP:8081 \
+#              ${{ secrets.DOCKER_USERNAME }}/videotube-upload:$VERSION
+#
+#            echo 'Starting Frontend (version $VERSION) on port 3000...'
+#            sudo docker run -d \
+#              --name videotube-frontend \
+#              --restart always \
+#              -p 3000:80 \
+#              -e API_BASE_URL=http://$EXTERNAL_IP \
+#              -e VERSION=$VERSION \
+#              ${{ secrets.DOCKER_USERNAME }}/videotube-frontend:$VERSION
+#
+#            echo 'Deployment successful! Services are running with version $VERSION'
+#            sudo docker ps --filter name=videotube
+#          "
+#
+#      - name: Configure Caddy
+#        env:
+#          VM_NAME: ${{ steps.vm-setup.outputs.vm_name }}
+#          ZONE: ${{ steps.vm-setup.outputs.zone }}
+#          EXTERNAL_IP: ${{ steps.vm-setup.outputs.external_ip }}
+#        run: |
+#          # Install and configure Caddy
+#          gcloud compute ssh $VM_NAME --zone=$ZONE --command="
+#            # Install Caddy if not already installed
+#            if ! command -v caddy &> /dev/null; then
+#              echo 'Installing Caddy...'
+#              sudo apt install -y debian-keyring debian-archive-keyring apt-transport-https curl
+#              curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+#              curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list
+#              sudo apt update
+#              sudo apt install -y caddy
+#            fi
+#
+#            echo 'Configuring Caddyfile...'
+#            echo '$EXTERNAL_IP.nip.io {' | sudo tee /etc/caddy/Caddyfile > /dev/null
+#            echo '    # Route Auth Service' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
+#            echo '    handle /api/v1/auth/* {' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
+#            echo '        reverse_proxy localhost:8081' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
+#            echo '    }' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
+#            echo '' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
+#            echo '    # Route Upload Service' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
+#            echo '    handle /api/v1/upload/* {' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
+#            echo '        reverse_proxy localhost:8082' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
+#            echo '    }' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
+#            echo '' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
+#            echo '    # Route Frontend' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
+#            echo '    handle {' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
+#            echo '        reverse_proxy localhost:3000' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
+#            echo '    }' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
+#            echo '}' | sudo tee -a /etc/caddy/Caddyfile > /dev/null
+#
+#            echo 'Reloading Caddy...'
+#            sudo systemctl enable caddy
+#            sudo systemctl reload caddy || sudo systemctl restart caddy
+#
+#            echo 'Caddy configuration complete!'
+#            sudo systemctl status caddy --no-pager
+#          "
+#
+#      - name: Wait for Services to Start
+#        run: |
+#          echo "Waiting for services to start..."
+#          sleep 30
+#
+#      - name: Verify Deployment
+#        env:
+#          EXTERNAL_IP: ${{ steps.vm-setup.outputs.external_ip }}
+#        run: |
+#          echo "Testing Auth Service health check..."
+#          curl -f http://$EXTERNAL_IP:8081/api/v1/auth/healthz || echo "⚠️ Auth service not responding yet"
+#
+#          echo "Testing Upload Service health check..."
+#          curl -f http://$EXTERNAL_IP:8082/api/v1/upload/healthz || echo "⚠️ Upload service not responding yet"
+#
+#          echo "Testing Frontend health check..."
+#          curl -f http://$EXTERNAL_IP/ || echo "⚠️ Frontend not responding yet"
+#
+#      - name: Deployment Summary
+#        env:
+#          EXTERNAL_IP: ${{ steps.vm-setup.outputs.external_ip }}
+#          VERSION: ${{ needs.version.outputs.version }}
+#        run: |
+#          echo "## 🚀 Deployment Successful!" >> $GITHUB_STEP_SUMMARY
+#          echo "" >> $GITHUB_STEP_SUMMARY
+#          echo "### 📦 Version Deployed: **$VERSION**" >> $GITHUB_STEP_SUMMARY
+#          echo "" >> $GITHUB_STEP_SUMMARY
+#          echo "### Service URLs:" >> $GITHUB_STEP_SUMMARY
+#          echo "- **Frontend**: http://$EXTERNAL_IP.nip.io" >> $GITHUB_STEP_SUMMARY
+#          echo "- **Auth Service**: http://$EXTERNAL_IP.nip.io/api/v1/auth" >> $GITHUB_STEP_SUMMARY
+#          echo "- **Auth Service Swagger**: http://$EXTERNAL_IP:8081/swagger/index.html" >> $GITHUB_STEP_SUMMARY
+#          echo "- **Upload Service**: http://$EXTERNAL_IP.nip.io/api/v1/upload" >> $GITHUB_STEP_SUMMARY
+#          echo "- **Upload Service Swagger**: http://$EXTERNAL_IP:8082/swagger/index.html" >> $GITHUB_STEP_SUMMARY
+#          echo "" >> $GITHUB_STEP_SUMMARY
+#          echo "### 🎯 Main URL (via Caddy):" >> $GITHUB_STEP_SUMMARY
+#          echo "http://$EXTERNAL_IP.nip.io" >> $GITHUB_STEP_SUMMARY
+#          echo "" >> $GITHUB_STEP_SUMMARY
+#          echo "### 🏷️ Docker Images:" >> $GITHUB_STEP_SUMMARY
+#          echo "- \`${{ secrets.DOCKER_USERNAME }}/videotube-auth:$VERSION\`" >> $GITHUB_STEP_SUMMARY
+#          echo "- \`${{ secrets.DOCKER_USERNAME }}/videotube-upload:$VERSION\`" >> $GITHUB_STEP_SUMMARY
+#          echo "- \`${{ secrets.DOCKER_USERNAME }}/videotube-frontend:$VERSION\`" >> $GITHUB_STEP_SUMMARY
+#          echo "" >> $GITHUB_STEP_SUMMARY
+#          echo "### VM Details:" >> $GITHUB_STEP_SUMMARY
+#          echo "- **Instance Name**: ${{ steps.vm-setup.outputs.vm_name }}" >> $GITHUB_STEP_SUMMARY
+#          echo "- **Zone**: ${{ steps.vm-setup.outputs.zone }}" >> $GITHUB_STEP_SUMMARY
+#          echo "- **External IP**: $EXTERNAL_IP" >> $GITHUB_STEP_SUMMARY
+#          echo "" >> $GITHUB_STEP_SUMMARY
+#          echo "### Port Mapping:" >> $GITHUB_STEP_SUMMARY
+#          echo "- Frontend: Container port 80 → Host port 3000 → Caddy proxies from port 80" >> $GITHUB_STEP_SUMMARY
+#          echo "- Auth: Container port 8081 → Host port 8081 → Caddy proxies /api/v1/auth/*" >> $GITHUB_STEP_SUMMARY
+#          echo "- Upload: Container port 8082 → Host port 8082 → Caddy proxies /api/v1/upload/*" >> $GITHUB_STEP_SUMMARY
+#          echo "" >> $GITHUB_STEP_SUMMARY
+#          echo "### Next Steps:" >> $GITHUB_STEP_SUMMARY
+#          echo "1. Update OAuth redirect URLs to use: http://$EXTERNAL_IP.nip.io/oauth-callback" >> $GITHUB_STEP_SUMMARY
+#          echo "2. All services are now accessible through Caddy reverse proxy" >> $GITHUB_STEP_SUMMARY
+#          echo "" >> $GITHUB_STEP_SUMMARY
+#          echo "### SSH Access:" >> $GITHUB_STEP_SUMMARY
+#          echo "\`\`\`bash" >> $GITHUB_STEP_SUMMARY
+#          echo "gcloud compute ssh ${{ steps.vm-setup.outputs.vm_name }} --zone=${{ steps.vm-setup.outputs.zone }}" >> $GITHUB_STEP_SUMMARY
+#          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+#
+#  deploy-frontend:
+#    name: Deploy Frontend
+#    runs-on: ubuntu-latest
+#    needs: [version, deploy-to-gcp]
+#    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/production' || github.ref == 'refs/heads/feat/inital-deployment'
+#
+#    steps:
+#      - name: Checkout code
+#        uses: actions/checkout@v4
+#
+#      - name: Authenticate to Google Cloud
+#        uses: google-github-actions/auth@v2
+#        with:
+#          credentials_json: ${{ secrets.GCP_SERVICE_ACCOUNT_KEY }}
+#
+#      - name: Set up Cloud SDK
+#        uses: google-github-actions/setup-gcloud@v2
+#
+#      - name: Get VM External IP
+#        id: service-urls
+#        run: |
+#          VM_NAME="videotube-services"
+#          ZONE="${{ env.REGION }}-a"
+#          EXTERNAL_IP=$(gcloud compute instances describe $VM_NAME --zone=$ZONE --format='get(networkInterfaces[0].accessConfigs[0].natIP)')
+#          echo "external_ip=$EXTERNAL_IP" >> $GITHUB_OUTPUT
+#          echo "Frontend URL: http://$EXTERNAL_IP"
+#
+#      - name: Frontend Deployment Summary
+#        env:
+#          VERSION: ${{ needs.version.outputs.version }}
+#        run: |
+#          echo "## 🌐 Frontend Deployed!" >> $GITHUB_STEP_SUMMARY
+#          echo "" >> $GITHUB_STEP_SUMMARY
+#          echo "### 📦 Version: **$VERSION**" >> $GITHUB_STEP_SUMMARY
+#          echo "" >> $GITHUB_STEP_SUMMARY
+#          echo "### 📱 Access Your App:" >> $GITHUB_STEP_SUMMARY
+#          echo "" >> $GITHUB_STEP_SUMMARY
+#          echo "Frontend URL:" >> $GITHUB_STEP_SUMMARY
+#          echo '```' >> $GITHUB_STEP_SUMMARY
+#          echo "http://${{ steps.service-urls.outputs.external_ip }}" >> $GITHUB_STEP_SUMMARY
+#          echo '```' >> $GITHUB_STEP_SUMMARY

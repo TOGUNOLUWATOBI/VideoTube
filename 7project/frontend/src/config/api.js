@@ -1,8 +1,24 @@
 // API Configuration
+// Use environment variable if available, otherwise fallback to window location
+const getBaseUrl = () => {
+  // Check if running in browser and has window.ENV with a valid API_BASE_URL
+  if (typeof window !== 'undefined' && window.ENV && window.ENV.API_BASE_URL && window.ENV.API_BASE_URL.trim() !== '') {
+    return window.ENV.API_BASE_URL;
+  }
+  // Fallback to current origin for development
+  if (typeof window !== 'undefined') {
+    return window.location.origin;
+  }
+  // Fallback for SSR or build time
+  return 'http://localhost';
+};
+
+const BASE_URL = getBaseUrl();
+
 const API_CONFIG = {
-  AUTH_SERVICE_URL: 'https://35.223.255.239.nip.io',
-  UPLOAD_SERVICE_URL: 'https://35.223.255.239.nip.io',
-  VIDEO_SERVICE_URL: 'http://localhost:8083', // for future use
+  AUTH_SERVICE_URL: BASE_URL,
+  UPLOAD_SERVICE_URL: BASE_URL,
+  VIDEO_SERVICE_URL: BASE_URL, // for future use
 };
 
 // API endpoints

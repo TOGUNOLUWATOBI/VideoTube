@@ -14,7 +14,8 @@ import Login from './auth' // Import the login component
 import { authUtils } from './utils/auth.js'
 import { API_ENDPOINTS } from './config/api.js'
 import VideoCard from './components/VideoCard.jsx'
-
+import AboutUs from "./AboutUs.jsx";
+import Contact from "./Contact.jsx";
 
 export default function Index() {
   const navigate = useNavigate()
@@ -146,6 +147,16 @@ export default function Index() {
                   Upload, transcode, and stream your videos in multiple qualities.
                   Professional video hosting made simple.
                 </p>
+                  {/* Discord button */}
+                <a
+                  href="https://discord.gg/cBjEC75yJc"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hero-discord-btn"
+                >
+                  <span className="discord-icon">💬</span>
+                  Join our discord !
+                </a>
                 <div className="hero-buttons">
                   <button onClick={() => navigate('/Video')} className="hero-btn">
                     Browse Videos
@@ -178,13 +189,14 @@ export default function Index() {
 
             <div className="section">
               <div className="buttons">
-                <button className="div-wrapper">
+                <button onClick={() => navigate('/about-us')} className="div-wrapper">
                   <div className="text-wrapper-2">About Us</div>
                 </button>
-                <button className="div-wrapper">
+                <button onClick={() => navigate('/contact')} className="div-wrapper">
                   <div className="text-wrapper-3">Contact</div>
                 </button>
               </div>
+
               <div className="text-wrapper-4">Group20-project © 2025</div>
             </div>
           </div>
@@ -206,6 +218,8 @@ export default function Index() {
       {/* Profile page */}
       <Route path="/profile" element={<Profile />} />
       <Route path="/topics" element={<Topics />} />
+      <Route path="/about-us" element={<AboutUs />} />
+      <Route path="/contact" element={<Contact />} />
     </Routes>
   );
 }

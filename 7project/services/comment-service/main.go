@@ -43,8 +43,9 @@ func main() {
 		}
 	}
 
+	// API v1 endpoints with /api/v1/comment prefix
 	// Endpoint to get messages
-	http.HandleFunc("/messages", middleware.EnableCORS(func(w http.ResponseWriter, r *http.Request) {
+	http.HandleFunc("/api/v1/comment/messages", middleware.EnableCORS(func(w http.ResponseWriter, r *http.Request) {
 		if channelID := r.URL.Query().Get("channel_id"); channelID != "" {
 			api.MessagesByChannelHandler(w, r)
 		} else {
@@ -53,16 +54,20 @@ func main() {
 	}))
 
 	// Endpoint to create channel
-	http.HandleFunc("/create-channel", middleware.EnableCORS(api.CreateChannelHandler(discordService)))
+	http.HandleFunc("/api/v1/comment/create-channel", middleware.EnableCORS(api.CreateChannelHandler(discordService)))
 
 	// Endpoint to get id from title
-	http.HandleFunc("/channel-by-title", middleware.EnableCORS(api.GetChannelByVideoTitleHandler))
+	http.HandleFunc("/api/v1/comment/channel-by-title", middleware.EnableCORS(api.GetChannelByVideoTitleHandler))
 
 	// Endpoint health
+	http.HandleFunc("/api/v1/comment/health", middleware.EnableCORS(api.HealthHandler(discordService)))
+
+	// Also add root health endpoint for k8s probes
 	http.HandleFunc("/health", middleware.EnableCORS(api.HealthHandler(discordService)))
 
 	// Endpoint send message
-	http.HandleFunc("/send-message", middleware.EnableCORS(api.SendMessageHandler(discordService)))
+	http.HandleFunc("/api/v1/comment/send-message", middleware.EnableCORS(api.SendMessageHandler(discordService)))
+
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "18080"

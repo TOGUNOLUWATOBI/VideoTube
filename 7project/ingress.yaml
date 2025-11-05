@@ -40,6 +40,14 @@ spec:
             name: upload-service
             port:
               number: 8082
+      # Comment service routes
+      - path: /api/v1/comment
+        pathType: Prefix
+        backend:
+          service:
+            name: comment-service
+            port:
+              number: 18080
       # Swagger documentation
       - path: /swagger/auth
         pathType: Prefix
@@ -63,4 +71,3 @@ spec:
             name: frontend
             port:
               number: 80
-

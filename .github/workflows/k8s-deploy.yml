@@ -56,6 +56,10 @@ jobs:
             context: ./7project/services/upload-service
             dockerfile: ./7project/services/upload-service/Dockerfile
             image: videotube-upload
+          - name: comment-service
+            context: ./7project/services/comment-service
+            dockerfile: ./7project/services/comment-service/Dockerfile
+            image: videotube-comment
           - name: frontend
             context: ./7project/frontend
             dockerfile: ./7project/frontend/Dockerfile
@@ -160,6 +164,19 @@ jobs:
           # Wait for rollout
           kubectl rollout status deployment/upload-service -n ${{ env.K8S_NAMESPACE }} --timeout=300s
 
+      - name: Deploy Comment Service
+        run: |
+          echo "Deploying Comment Service..."
+          kubectl apply -f 7project/comment-service-deployment.yaml
+          
+          # Update image to use new version
+          kubectl set image deployment/comment-service \
+            comment-service=${{ secrets.DOCKER_USERNAME }}/videotube-comment:${{ needs.version.outputs.version }} \
+            -n ${{ env.K8S_NAMESPACE }}
+          
+          # Wait for rollout
+          kubectl rollout status deployment/comment-service -n ${{ env.K8S_NAMESPACE }} --timeout=300s
+
       - name: Deploy Frontend
         run: |
           echo "Deploying Frontend..."
@@ -222,6 +239,7 @@ jobs:
           echo "### Deployed Services" >> $GITHUB_STEP_SUMMARY
           echo "- ✅ Auth Service" >> $GITHUB_STEP_SUMMARY
           echo "- ✅ Upload Service" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ Comment Service" >> $GITHUB_STEP_SUMMARY
           echo "- ✅ Frontend" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           

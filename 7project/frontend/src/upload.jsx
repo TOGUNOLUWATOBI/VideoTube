@@ -58,7 +58,7 @@ export default function Upload() {
   // Create Discord channel via local service
   const createDiscordChannel = async (videoTitle) => {
     try {
-      const response = await fetch(`http://localhost:18080/create-channel?title=${encodeURIComponent(videoTitle)}`, {
+      const response = await fetch(`${API_ENDPOINTS.COMMENT.CREATE_CHANNEL}?title=${encodeURIComponent(videoTitle)}`, {
         method: "POST",
       });
 

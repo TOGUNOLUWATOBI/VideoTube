@@ -19,6 +19,7 @@ const API_CONFIG = {
   AUTH_SERVICE_URL: BASE_URL,
   UPLOAD_SERVICE_URL: BASE_URL,
   VIDEO_SERVICE_URL: BASE_URL, // for future use
+  COMMENT_SERVICE_URL: BASE_URL,
 };
 
 // API endpoints
@@ -46,6 +47,17 @@ export const API_ENDPOINTS = {
     VIDEO_BY_ID: (id) => `${API_CONFIG.UPLOAD_SERVICE_URL}/api/v1/upload/video/${id}`,
     STREAM_URLS: (id) => `${API_CONFIG.UPLOAD_SERVICE_URL}/api/v1/upload/video/${id}/stream-urls`,
     DELETE_VIDEO: (id) => `${API_CONFIG.UPLOAD_SERVICE_URL}/api/v1/upload/video/${id}`,
+  },
+
+  // Comment Service
+  COMMENT: {
+    MESSAGES: `${API_CONFIG.COMMENT_SERVICE_URL}/api/v1/comment/messages`,
+    MESSAGES_BY_TOPIC: (topic) => `${API_CONFIG.COMMENT_SERVICE_URL}/api/v1/comment/messages?topic=${topic}`,
+    MESSAGES_BY_CHANNEL: (channelId) => `${API_CONFIG.COMMENT_SERVICE_URL}/api/v1/comment/messages?channel_id=${channelId}`,
+    CREATE_CHANNEL: `${API_CONFIG.COMMENT_SERVICE_URL}/api/v1/comment/create-channel`,
+    CHANNEL_BY_TITLE: (title) => `${API_CONFIG.COMMENT_SERVICE_URL}/api/v1/comment/channel-by-title?title=${title}`,
+    SEND_MESSAGE: `${API_CONFIG.COMMENT_SERVICE_URL}/api/v1/comment/send-message`,
+    HEALTH: `${API_CONFIG.COMMENT_SERVICE_URL}/api/v1/comment/health`,
   },
 };
 

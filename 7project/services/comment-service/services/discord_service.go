@@ -3,9 +3,10 @@ package services
 import (
 	"comment-service/database"
 	"comment-service/models"
+	"comment-service/secrets"
 	"fmt"
 	"log"
-	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -43,7 +44,10 @@ func init() {
 		fmt.Println("no .env file")
 	}
 
-	dsn := os.Getenv("DATABASE_URL")
+	dsn := strings.TrimSpace(secrets.GetSecret("comment-database-url", "DATABASE_URL", ""))
+	if dsn == "" {
+		log.Fatal("DATABASE_URL is required but not set")
+	}
 	db, err = database.Init(dsn)
 	if err != nil {
 		log.Fatalf("Failed to connect to database: %v", err)
@@ -106,12 +110,12 @@ func NewDiscordService() (*DiscordService, error) {
 	if err != nil {
 		fmt.Println("no .env file")
 	}
-	token := os.Getenv("DISCORD_BOT_TOKEN")
-	guildID := os.Getenv("DISCORD_GUILD_ID")
+	token := strings.TrimSpace(secrets.GetSecret("discord-bot-token", "DISCORD_BOT_TOKEN", ""))
+	guildID := strings.TrimSpace(secrets.GetSecret("discord-guild-id", "DISCORD_GUILD_ID", ""))
 
-	TopicChannelMap["sports"] = os.Getenv("DISCORD_SPORTS_CHANNEL_ID")
-	TopicChannelMap["art"] = os.Getenv("DISCORD_ART_CHANNEL_ID")
-	TopicChannelMap["gaming"] = os.Getenv("DISCORD_GAMING_CHANNEL_ID")
+	TopicChannelMap["sports"] = strings.TrimSpace(secrets.GetSecret("discord-sports-channel-id", "DISCORD_SPORTS_CHANNEL_ID", ""))
+	TopicChannelMap["art"] = strings.TrimSpace(secrets.GetSecret("discord-art-channel-id", "DISCORD_ART_CHANNEL_ID", ""))
+	TopicChannelMap["gaming"] = strings.TrimSpace(secrets.GetSecret("discord-gaming-channel-id", "DISCORD_GAMING_CHANNEL_ID", ""))
 
 	dg, err := discordgo.New("Bot " + token)
 	if err != nil {

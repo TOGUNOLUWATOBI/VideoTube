@@ -13,6 +13,7 @@
 
 **Brief Description**:
 
+ 
 Our objective is to get a cloud based video streaming platform that allows users to upload, process, and stream videos seamlessly from anywhere. It automatically handles video transcoding, storage, and delivery through a CDN ensuring fast and reliable playback. The platform also enables community interaction through a comments service creating an engaging viewing experience. 
 
 We can get a idea of our project with the following section that provide a architecture overview of the project.
@@ -279,7 +280,7 @@ docker-compose down
         Pushes to Docker Hub with tags: latest and <commit-sha>
         Uses build cache for faster builds
 
-    VM Setup Phase 🖥️
+    VM Setup Phase 🖥
         Creates a GCP Compute Engine VM (if it doesn't exist)
         Instance: videotube-services
         Zone: us-central1-a
@@ -287,14 +288,14 @@ docker-compose down
         OS: Ubuntu 22.04 LTS
         Installs Docker and Docker Compose automatically
 
-    Deployment Phase 🚀
+    Deployment Phase 
         Creates firewall rules for ports 8081 and 8082
         Copies docker-compose.yml and .env to the VM
         Pulls latest Docker images
         Starts services with docker-compose
         Each service gets its own PostgreSQL database
 
-    Frontend Phase 🌐
+    Frontend Phase 
         Builds the React frontend with correct API URLs
         Deploys to Google Cloud Storage
         Makes it publicly accessible
@@ -316,11 +317,7 @@ curl http://<EXTERNAL_IP>:8082/api/v1/upload/healthz
 
 ## Testing Instructions
 
-## All Tests (Recommended)
-```bash
-cd /Users/bebs/dat515-2025/Group-20/7project
-./run-tests.sh
-```
+
 ## Auth Service Only
 ```bash
 cd services/auth-service
@@ -347,12 +344,8 @@ go test ./tests/integration/... -v
 ### End-to-End Tests
 
 ```bash
-cd tests
-go test e2e_test.go -v
-```
-## API Tests
-```bash
-go test ./tests/api/... -v
+# Commands to run e2e tests
+# How to set up test environment
 ```
 ## Performance Tests (requires k6):
 ```bash
@@ -417,7 +410,11 @@ k6 run load-test.js
 
 ---
 
-## Progress Table
+## Self-Assessment Table
+
+> Be honest and detailed in your assessments.
+> This information is used for individual grading.
+> Link to the specific commit on GitHub for each contribution.
 
 | Task/Component                                                      | Assigned To | Status         | Time Spent | Difficulty | Notes       |
 | ------------------------------------------------------------------- | ----------- |----------------| ---------- | ---------- | ----------- |
@@ -479,6 +476,7 @@ k6 run load-test.js
 | [29/10] | Frontend                            | [3.0]  | Implemented user privacy flow and display  thumbnails of videos now                                                                                                      |
 
 | **Total** |                                     | **[XX.X]** |                                                                                                          |
+
 
 
 ### Group Total: [XXX.X] hours

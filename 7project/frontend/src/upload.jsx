@@ -11,6 +11,7 @@ export default function Upload() {
   const [title, setTitle] = useState("");
   const [isPublic, setIsPublic] = useState(true);
   const [uploadStatus, setUploadStatus] = useState("");
+  const [discordChannelID, setDiscordChannelID] = useState("");
   const [isUploading, setIsUploading] = useState(false);
 
   const preventDefault = (e) => {
@@ -18,19 +19,19 @@ export default function Upload() {
     e.stopPropagation();
   };
 
-  // dragging true
+  // Set dragging state to true when file enters drop area
   const handleDragEnter = useCallback((e) => {
     preventDefault(e);
     setIsDragging(true);
   }, []);
 
-  // dragging false
+  // Set dragging state to false when file leaves drop area
   const handleDragLeave = useCallback((e) => {
     preventDefault(e);
     setIsDragging(false);
   }, []);
 
-  // file drop
+  // Handle dropped file
   const handleDrop = useCallback((e) => {
     preventDefault(e);
     setIsDragging(false);
@@ -43,7 +44,7 @@ export default function Upload() {
     }
   }, []);
 
-  // manual file upload
+  // Handle manual file selection
   const handleFileChange = useCallback((e) => {
     const selectedFile = e.target.files[0];
     if (selectedFile && selectedFile.type.startsWith("video/")) {
@@ -54,7 +55,26 @@ export default function Upload() {
     }
   }, []);
 
-  // send file to backend file
+  // Create Discord channel via local service
+  const createDiscordChannel = async (videoTitle) => {
+    try {
+      const response = await fetch(`http://localhost:18080/create-channel?title=${encodeURIComponent(videoTitle)}`, {
+        method: "POST",
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to create Discord channel: ${response.status}`);
+      }
+
+      const { channel_id } = await response.json();
+      return channel_id;
+    } catch (error) {
+      console.error("Error creating Discord channel:", error);
+      throw error;
+    }
+  };
+
+  // Handle video upload to backend
   const handleUpload = useCallback(async () => {
     if (!file) {
       setUploadStatus("No file selected.");
@@ -66,7 +86,7 @@ export default function Upload() {
       return;
     }
 
-    // Check if user is authenticated
+    // Ensure the user is authenticated
     if (!authUtils.isAuthenticated()) {
       setUploadStatus("Please login first.");
       navigate('/Auth');
@@ -76,7 +96,7 @@ export default function Upload() {
     const formData = new FormData();
     formData.append("file", file);
     formData.append("title", title);
-    formData.append("is_public", isPublic.toString()); // Explicitly convert boolean to string
+    formData.append("is_public", isPublic.toString()); // convert boolean to string for backend
 
     try {
       setIsUploading(true);
@@ -98,7 +118,24 @@ export default function Upload() {
       }
 
       const data = await response.json();
-      setUploadStatus(`Upload succeeded! Video ID: ${data.id}`);
+      const videoId = data.id || data.video_id || "unknown";
+
+      // Create Discord channel ONLY if video is PUBLIC
+      if (isPublic) {
+        try {
+          const channelID = await createDiscordChannel(title);
+          setDiscordChannelID(channelID);
+          // Frontend hint: comments should be in English
+          setUploadStatus(`Upload succeeded! Video ID: ${videoId}, Discord Channel ID: ${channelID}`);
+        } catch (discordErr) {
+          console.error("Discord channel creation failed:", discordErr);
+          setUploadStatus(`Upload succeeded (public) but Discord channel creation failed.`);
+        }
+      } else {
+        // Private videos: no Discord channel
+        setUploadStatus(`Upload succeeded! Video ID: ${videoId} (private — no Discord channel created)`);
+      }
+
       setFile(null);
       setTitle("");
       setIsPublic(true);

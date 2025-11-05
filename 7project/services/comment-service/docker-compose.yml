@@ -1,0 +1,46 @@
+version: '3.8'
+
+services:
+  discord-service:
+    build: .
+    ports:
+      - "18080:18080"
+    environment:
+      - DATABASE_URL=postgres://myuser:mysecretpassword@postgres:5432/mydb?sslmode=disable
+      - DISCORD_BOT_TOKEN=YOUR_DISCORD_BOT_TOKEN_HERE
+      - DISCORD_GUILD_ID=1430203860458147933
+      - DISCORD_SPORTS_CHANNEL_ID=1433091019234213998
+      - DISCORD_ART_CHANNEL_ID=1433132147597643806
+      - DISCORD_GAMING_CHANNEL_ID=1433091245495816324
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - app-network
+
+  postgres:
+    image: postgres:13
+    environment:
+      POSTGRES_USER: myuser
+      POSTGRES_PASSWORD: mysecretpassword
+      POSTGRES_DB: mydb
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5434:5432"
+    restart: unless-stopped
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U myuser -d mydb"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
+
+networks:
+  app-network:
+    driver: bridge

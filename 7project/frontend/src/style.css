@@ -1428,3 +1428,292 @@ body {
     width: 100%;
   }
 }
+/* ===== TOPICS PAGE ===== */
+.topics-page {
+  background-color: #fafafa;
+  min-height: 100vh;
+}
+
+.topic-section {
+  margin-bottom: 4rem;
+  animation: fadeIn 0.4s ease-out;
+}
+
+.message-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+  gap: 1.5rem;
+  margin-top: 2rem;
+}
+
+.message-card {
+  background: white;
+  border-radius: var(--radius-md);
+  padding: 1.5rem;
+  box-shadow: var(--shadow-sm);
+  transition: all 0.3s ease;
+}
+
+.message-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+}
+
+.message-header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.message-author {
+  font-weight: 600;
+  color: var(--text-dark);
+}
+
+.message-date {
+  color: var(--text-light);
+}
+
+.message-content {
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--text-dark);
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .message-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.join-topic-btn {
+  background-color: white;
+  color: black;
+  border: 2px solid black;
+  border-radius: var(--radius-sm);
+  padding: 0.75rem 1.5rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.join-topic-btn:hover {
+  background-color: black;
+  color: white;
+}
+.join-topic-btn {
+  color: black !important;
+}
+.hero-btn.secondary {
+  background-color: white;
+  color: black;
+  border: 2px solid black;
+  border-radius: var(--radius-sm);
+  padding: 0.75rem 1.5rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+/* Discord messages section */
+.discord-messages {
+  margin-top: 2rem;
+  padding: 1rem;
+  background-color: #f8f9fa;
+  border-radius: 8px;
+}
+
+.discord-messages h4 {
+  margin-bottom: 1rem;
+  color: #333;
+}
+
+.message-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.message-card {
+  background: white;
+  border-radius: 8px;
+  padding: 1rem;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.message-header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.message-author {
+  font-weight: 600;
+  color: #333;
+}
+
+.message-date {
+  color: #666;
+  font-size: 0.8rem;
+}
+
+.message-content {
+  font-size: 1rem;
+  line-height: 1.5;
+  color: #333;
+}
+
+/* ===== MESSAGE COMPOSER (chat box) ===== */
+.message-composer {
+  background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 1rem;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  transition: box-shadow 0.18s ease, transform 0.12s ease;
+  overflow: hidden;
+}
+
+.message-composer:hover {
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
+}
+
+/* header small line */
+.message-composer .composer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.message-composer .composer-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-dark);
+}
+
+.message-composer .composer-sub {
+  font-size: 0.85rem;
+  color: var(--text-light);
+}
+
+/* textarea */
+.message-composer textarea {
+  width: 100%;
+  min-height: 84px;
+  max-height: 220px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  resize: vertical;
+  font-size: 0.98rem;
+  line-height: 1.5;
+  color: var(--text-dark);
+  background: linear-gradient(180deg, #ffffff 0%, #fcfdff 100%);
+  transition: box-shadow 0.12s ease, border-color 0.12s ease;
+  font-family: inherit;
+}
+
+/* focus */
+.message-composer textarea:focus {
+  outline: none;
+  border-color: #667eea;
+  box-shadow: 0 6px 18px rgba(102, 126, 234, 0.08);
+}
+
+/* disabled state */
+.message-composer textarea:disabled {
+  background: #f7fafc;
+  color: var(--text-light);
+  cursor: not-allowed;
+}
+
+/* actions row */
+.composer-actions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* left helper (optional) */
+.composer-helpers {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  color: var(--text-light);
+  font-size: 0.9rem;
+}
+
+/* buttons consistent with site */
+.btn {
+  padding: 0.6rem 0.9rem;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 0.95rem;
+  cursor: pointer;
+  border: none;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  font-family: inherit;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* primary (send) */
+.btn-primary {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  box-shadow: 0 6px 18px rgba(118,75,162,0.12);
+  border: 1px solid rgba(0,0,0,0.04);
+}
+
+.btn-primary:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 30px rgba(118,75,162,0.15);
+}
+
+/* secondary (cancel) */
+.btn-secondary {
+  background: white;
+  color: var(--text-dark);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-sm);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+/* small send indicator */
+.sending-indicator {
+  font-size: 0.9rem;
+  color: var(--text-light);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* responsive: stack actions on small screens */
+@media (max-width: 520px) {
+  .composer-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .composer-helpers {
+    justify-content: flex-start;
+    margin-top: 0.5rem;
+  }
+}

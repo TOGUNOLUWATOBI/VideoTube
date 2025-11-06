@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { authUtils } from "./utils/auth";
 import { API_ENDPOINTS } from "./config/api";
@@ -36,23 +36,32 @@ export default function VideoPlayerPage() {
   const getMyVideos = () => {
     const userId = getCurrentUserId();
     console.log('My user ID:', userId); // Debug log
+    console.log('All videos:', videos); // Debug log
     if (!userId) return [];
     const myVids = videos.filter(v => {
-      console.log(`Video ${v.id} user_id: ${v.user_id}, comparing to: ${userId}`); // Debug log
+      console.log(`Video ${v.title} (${v.id}) user_id: "${v.user_id}", my userId: "${userId}", match: ${v.user_id === userId}`); // Debug log
       return v.user_id === userId;
     });
-    console.log('My videos:', myVids); // Debug log
+    console.log('My videos count:', myVids.length); // Debug log
     return myVids;
   };
 
   const getOtherPublicVideos = () => {
     const userId = getCurrentUserId();
+    console.log('Filtering other public videos, my userId:', userId); // Debug log
     if (!userId) {
       console.log('No user ID, showing all public videos'); // Debug log
-      return videos.filter(v => v.is_public);
+      const publicVids = videos.filter(v => v.is_public);
+      console.log('All public videos count:', publicVids.length); // Debug log
+      return publicVids;
     }
-    const otherVids = videos.filter(v => v.is_public && v.user_id !== userId);
-    console.log('Other public videos:', otherVids); // Debug log
+    const otherVids = videos.filter(v => {
+      const isPublic = v.is_public;
+      const isNotMine = v.user_id !== userId;
+      console.log(`Video ${v.title}: is_public=${isPublic}, user_id="${v.user_id}" !== "${userId}" = ${isNotMine}`); // Debug log
+      return isPublic && isNotMine;
+    });
+    console.log('Other public videos count:', otherVids.length); // Debug log
     return otherVids;
   };
 
@@ -85,6 +94,21 @@ export default function VideoPlayerPage() {
 
         const data = await response.json();
         setVideos(data.videos || []);
+
+        // Auto-select video from URL if present
+        const params = new URLSearchParams(location.search);
+        const videoId = params.get("id");
+        if (videoId && data.videos) {
+          const video = data.videos.find(v => v.id === videoId);
+          if (video) {
+            console.log('Auto-selecting video from URL:', video);
+            // Directly call the selection logic here instead of using handleVideoSelect
+            setSelectedVideo(video);
+            if (video.status === "ready") {
+              loadVideoUrls(video);
+            }
+          }
+        }
       } catch (err) {
         setError(err.message);
       } finally {
@@ -92,18 +116,12 @@ export default function VideoPlayerPage() {
       }
     };
     fetchVideos();
-  }, [navigate]);
+  }, [location.search]);
 
-  // Fetch video URLs when a video is selected
-  const handleVideoSelect = async (video) => {
-    setSelectedVideo(video);
+  // Function to load video URLs
+  const loadVideoUrls = async (video) => {
     setVideoUrls(null);
     setError(null);
-    setDiscordMessages([]);
-    setDiscordError(null);
-    setDiscordChannelId(null);
-    setNewMessage("");
-    setSendError(null);
 
     if (video.status !== "ready") {
       setError(`Video is ${video.status}. Please wait for transcoding to complete.`);
@@ -134,15 +152,29 @@ export default function VideoPlayerPage() {
 
       // Only fetch Discord messages if video is public
       if (video.is_public) {
-        await fetchDiscordChannel(video.title);
+        fetchDiscordChannel(video.title);
       }
     } catch (err) {
       setError(err.message);
     }
   };
 
+  // Fetch video URLs when a video is selected
+  const handleVideoSelect = async (video) => {
+    setSelectedVideo(video);
+    setVideoUrls(null);
+    setError(null);
+    setDiscordMessages([]);
+    setDiscordError(null);
+    setDiscordChannelId(null);
+    setNewMessage("");
+    setSendError(null);
+
+    loadVideoUrls(video);
+  };
+
   // Fetch Discord messages for a given video
-  const fetchDiscordChannel = async (videoTitle) => {
+  const fetchDiscordChannel = useCallback(async (videoTitle) => {
     try {
       setDiscordLoading(true);
       setDiscordError(null);
@@ -180,7 +212,7 @@ export default function VideoPlayerPage() {
     } finally {
       setDiscordLoading(false);
     }
-  };
+  }, []);
 
   // Poll messages while a public video is selected
   useEffect(() => {
@@ -192,7 +224,7 @@ export default function VideoPlayerPage() {
     }, 50000);
 
     return () => clearInterval(intervalId);
-  }, [selectedVideo]);
+  }, [selectedVideo, fetchDiscordChannel]);
 
   const safeMessages = Array.isArray(discordMessages) ? discordMessages : [];
 
@@ -265,19 +297,6 @@ export default function VideoPlayerPage() {
       setSendingMessage(false);
     }
   };
-
-  // Auto-select video from URL parameter
-  useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const videoId = params.get("id"); // Changed from "videoId" to "id"
-
-    if (videoId && videos.length > 0) {
-      const video = videos.find(v => v.id === videoId);
-      if (video) {
-        handleVideoSelect(video);
-      }
-    }
-  }, [location.search, videos]); // Re-run effect if URL changes or videos list updates
 
   return (
     <div className="video-player-page">

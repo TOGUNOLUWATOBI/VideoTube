@@ -435,25 +435,25 @@ k6 run load-test.js
 
 ### [Romain AUCHET]
 
-| Date      | Activity                            | Hours      | Description                         |
-| --------- |-------------------------------------| ---------- | ----------------------------------- |
-| [19/09]    | Group creation and design docuent   | [4.0] | Repository setup, project idea |
-| [30/09]    | Design document and database design | [4.0]    | First version of the design doc finished    |
-| [09/10]    | Frontend                            | [3.0]      | Started working on website design on figma     |
-| [13/10]    | Frontend                            | [6.0]      | Frontend design and react pages     |
-| [14/10]    | Frontend                            | [2.0]      | Frontend design and react pages     |
-| [15/10]    | Frontend                            | [6.0]      | Frontend design and react pages     |
-| [16/10]    | Frontend                            | [1.0]      | minor changes     |
-|   [20/10]    | report                              | [1.0]      | introduction and minor addition    |
-|   [21/10]    | report                              | [2.0]      | sentence for subsection, tables, and installment    |
-|   [21/10]    | Backend                             | [7.0]      | Discord Api    |
-| [22/10]    | Backend    | [2.0]      | Discord Api fetching   |
-| [29/10]    | Backend    | [10.0]      | Discord Api topics and comments section   |
-| [30/10]    | Backend    | [2.0]      | Discord Api issues fixed   |
-| [30-31/10]    | Backend/Frontend    | [3.0]      | improved comment sections   |
-| [03/11] | Frontend/Backend| [10.0] | comment sections with privacy flow and implementation with main branch|
-| [04/11] | Documentation | [2.0] | Working on report |
-| [05/11] | Frontend | [2.0] | New contact and aboutus pages, and link to the discord on index pages |
+| Date      | Activity                            | Hours      | Description                         | Link to commit |
+| --------- |-------------------------------------| ---------- | ----------------------------------- | --------------- |
+| [19/09]    | Group creation and design docuent   | [4.0] | Repository setup, project idea | |
+| [30/09]    | Design document and database design | [4.0]    | First version of the design doc finished    | https://github.com/dat515-2025/Group-20/commit/89f713df84a66debd2a71d663f8bba3ec5771367 |
+| [09/10]    | Frontend                            | [3.0]      | Started working on website design on figma     | |
+| [13/10]    | Frontend                            | [6.0]      | Frontend design and react pages     | https://github.com/dat515-2025/Group-20/commit/44c5ba4deb1991955e5b8496e7cbcfbd44a88331|
+| [14/10]    | Frontend                            | [2.0]      | Frontend design and react pages     |https://github.com/dat515-2025/Group-20/commit/1960c5cc62b3bc8ebff047c4f69fa255aff36716 |
+| [15/10]    | Frontend                            | [6.0]      | Frontend design and react pages     | https://github.com/dat515-2025/Group-20/commit/b84f8eb480e8abe84a27eb470278e90d37139542|
+| [16/10]    | Frontend                            | [1.0]      | minor changes     |https://github.com/dat515-2025/Group-20/commit/8efb63420b527802d274666dfbf9bc06bed88c27  https://github.com/dat515-2025/Group-20/commit/3083eeac613eaf4260f521584c14275ab02aa00b |
+|   [20/10]    | report                              | [1.0]      | introduction and minor addition    | https://github.com/dat515-2025/Group-20/commit/67e40ecffaf7c8313cf6dd521c2f858520a6be5d|
+|   [21/10]    | report                              | [2.0]      | sentence for subsection, tables, and installment    | https://github.com/dat515-2025/Group-20/commit/9c9c012bf3cc0a8d2788a18f589cbcd8eadaf2a4 |
+|   [21/10]    | Backend                             | [7.0]      | Discord Api    |https://github.com/dat515-2025/Group-20/commit/ffd62be3d0102e128cc1419d801e694df1853d2c |
+| [22/10]    | Backend    | [2.0]      | Discord Api fetching   | https://github.com/dat515-2025/Group-20/commit/4f130dc29ceadf229afe7db0c13845adfdc91336|
+| [29/10]    | Backend    | [10.0]      | Discord Api topics and comments section   | https://github.com/dat515-2025/Group-20/commit/b3253b95c70994cbe221946ed1023f046ef6b5c6 https://github.com/dat515-2025/Group-20/commit/4ac2f9a074c86039ef48825d431f8dbd73761bc9|
+| [30/10]    | Backend    | [2.0]      | Discord Api issues fixed   | https://github.com/dat515-2025/Group-20/commit/16ce2ed7fae5ab879d8066e470e41a190dc6e537|
+| [30-31/10]    | Backend/Frontend    | [3.0]      | improved comment sections   | https://github.com/dat515-2025/Group-20/commit/d3ec8c4f295ee5b6bfa83db64819897aa88be342 https://github.com/dat515-2025/Group-20/commit/e317198a1c2bd1b78c4adf3860c2ed99fd766e95|
+| [03/11] | Frontend/Backend| [10.0] | comment sections with privacy flow and implementation with main branch| https://github.com/dat515-2025/Group-20/commit/58127e3cd87c089238c2c6c4ff92be4299874d03|
+| [04/11] | Documentation | [2.0] | Working on report | https://github.com/dat515-2025/Group-20/commit/8acba7a0aaea8efaa51da5ce366c9789b4de012c |
+| [05/11] | Frontend | [2.0] | New contact and aboutus pages, and link to the discord on index pages | https://github.com/dat515-2025/Group-20/commit/bf22382a9b8ea957c15fdb44b8bf6b57e703feca|
 
 
 | **Total** |                     | **[XX.X]** |                                     |

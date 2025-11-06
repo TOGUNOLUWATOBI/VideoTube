@@ -119,22 +119,15 @@ export default function Upload() {
 
       const data = await response.json();
       const videoId = data.id || data.video_id || "unknown";
-
-      // Create Discord channel ONLY if video is PUBLIC
-      if (isPublic) {
-        try {
+      try {
           const channelID = await createDiscordChannel(title);
           setDiscordChannelID(channelID);
-          // Frontend hint: comments should be in English
           setUploadStatus(`Upload succeeded! Video ID: ${videoId}, Discord Channel ID: ${channelID}`);
         } catch (discordErr) {
           console.error("Discord channel creation failed:", discordErr);
-          setUploadStatus(`Upload succeeded (public) but Discord channel creation failed.`);
+          setUploadStatus(`Upload succeeded but Discord channel creation failed.`);
         }
-      } else {
-        // Private videos: no Discord channel
-        setUploadStatus(`Upload succeeded! Video ID: ${videoId} (private — no Discord channel created)`);
-      }
+      
 
       setFile(null);
       setTitle("");

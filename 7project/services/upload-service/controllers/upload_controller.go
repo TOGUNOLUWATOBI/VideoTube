@@ -199,7 +199,8 @@ func (uc *UploadController) GetUserVideos(c *gin.Context) {
 		}
 	}
 
-	videos, err := uc.uploadService.GetUserVideos(c.Request.Context(), userIDStr)
+	// Use GetAllVideos instead of GetUserVideos to get user's videos + all public videos
+	videos, err := uc.uploadService.GetAllVideos(c.Request.Context(), userIDStr)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get videos"})
 		return

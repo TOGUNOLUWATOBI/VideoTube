@@ -79,7 +79,13 @@ func SetupRouter(db *gorm.DB, cfg *config.Config) *gin.Engine {
 	// Public routes
 	api.GET("/healthz", uploadController.HealthCheck)
 	api.GET("/public-videos", uploadController.GetPublicVideos)
-	api.GET("/video/:id/stream-urls", uploadController.GetVideoStreamURLs)
+
+	// Routes with optional authentication (processes token if present)
+	optionalAuth := api.Group("/")
+	optionalAuth.Use(middleware.OptionalAuthMiddleware(cfg.JWTSecret))
+	{
+		optionalAuth.GET("/video/:id/stream-urls", uploadController.GetVideoStreamURLs)
+	}
 
 	// Protected routes (require authentication)
 	protected := api.Group("/")

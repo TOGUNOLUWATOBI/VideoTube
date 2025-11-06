@@ -23,6 +23,25 @@ export default function VideoPlayerPage() {
   const [sendingMessage, setSendingMessage] = useState(false);
   const [sendError, setSendError] = useState(null);
 
+  // Helper function to get current user's ID
+  const getCurrentUserId = () => {
+    const user = authUtils.getUser();
+    return user?.id || user?.user_id || null;
+  };
+
+  // Helper functions to filter videos
+  const getMyVideos = () => {
+    const userId = getCurrentUserId();
+    if (!userId) return [];
+    return videos.filter(v => v.user_id === userId);
+  };
+
+  const getOtherPublicVideos = () => {
+    const userId = getCurrentUserId();
+    if (!userId) return videos.filter(v => v.is_public);
+    return videos.filter(v => v.is_public && v.user_id !== userId);
+  };
+
   // Fetch videos from backend
   useEffect(() => {
     const fetchVideos = async () => {
@@ -250,8 +269,6 @@ export default function VideoPlayerPage() {
       </div>
 
       <div className="content">
-        <h2>{authUtils.isAuthenticated() ? 'Your Videos' : 'Public Videos'}</h2>
-
         {isLoading ? (
           <p className="loading">Loading videos...</p>
         ) : error ? (
@@ -269,27 +286,59 @@ export default function VideoPlayerPage() {
           </div>
         ) : (
           <div className="video-container">
-            {/* Video list */}
-            <div className="video-list">
-              {videos.map((video) => (
-                <div
-                  key={video.id}
-                  className={`video-item ${selectedVideo?.id === video.id ? "selected" : ""}`}
-                  onClick={() => handleVideoSelect(video)}
-                >
-                  <div>
-                    <strong>{video.title}</strong>
-                    {!video.is_public && <span style={{ marginLeft: '8px', fontSize: '0.9em' }}>🔒</span>}
-                  </div>
-                  <span className={`video-status ${video.status}`}>
-                    {video.status === 'ready' ? '✓ Ready' :
-                     video.status === 'processing' ? '⏳ Processing' :
-                     video.status === 'queued' ? '⏸ Queued' :
-                     video.status}
-                  </span>
+            {/* Your Videos Section - Shows all user's videos (public and private) */}
+            {authUtils.isAuthenticated() && getMyVideos().length > 0 && (
+              <div className="video-section">
+                <h2>Your Videos 📹</h2>
+                <div className="video-list">
+                  {getMyVideos().map((video) => (
+                    <div
+                      key={video.id}
+                      className={`video-item ${selectedVideo?.id === video.id ? "selected" : ""}`}
+                      onClick={() => handleVideoSelect(video)}
+                    >
+                      <div>
+                        <strong>{video.title}</strong>
+                        {!video.is_public && <span style={{ marginLeft: '8px', fontSize: '0.9em' }}>🔒</span>}
+                        {video.is_public && <span style={{ marginLeft: '8px', fontSize: '0.9em' }}>🌐</span>}
+                      </div>
+                      <span className={`video-status ${video.status}`}>
+                        {video.status === 'ready' ? '✓ Ready' :
+                         video.status === 'processing' ? '⏳ Processing' :
+                         video.status === 'queued' ? '⏸ Queued' :
+                         video.status}
+                      </span>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              </div>
+            )}
+
+            {/* Public Videos Section - Shows other users' public videos */}
+            {getOtherPublicVideos().length > 0 && (
+              <div className="video-section">
+                <h2>Public Videos 🌐</h2>
+                <div className="video-list">
+                  {getOtherPublicVideos().map((video) => (
+                    <div
+                      key={video.id}
+                      className={`video-item ${selectedVideo?.id === video.id ? "selected" : ""}`}
+                      onClick={() => handleVideoSelect(video)}
+                    >
+                      <div>
+                        <strong>{video.title}</strong>
+                      </div>
+                      <span className={`video-status ${video.status}`}>
+                        {video.status === 'ready' ? '✓ Ready' :
+                         video.status === 'processing' ? '⏳ Processing' :
+                         video.status === 'queued' ? '⏸ Queued' :
+                         video.status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Video player */}
             {selectedVideo && (

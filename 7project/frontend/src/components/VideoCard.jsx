@@ -55,7 +55,8 @@ export default function VideoCard({ video }) {
   }, [isHovered, previewUrl]);
 
   const handleClick = () => {
-    navigate('/Video');
+    // Navigate to video page with the video ID
+    navigate(`/Video?id=${video.id}`);
   };
 
   const formatDuration = (seconds) => {

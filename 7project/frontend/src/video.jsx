@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { authUtils } from "./utils/auth";
 import { API_ENDPOINTS } from "./config/api";
 import "./style.css";
 
 export default function VideoPlayerPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [videos, setVideos] = useState([]);
   const [selectedVideo, setSelectedVideo] = useState(null);
   const [videoUrls, setVideoUrls] = useState(null);
@@ -26,20 +27,33 @@ export default function VideoPlayerPage() {
   // Helper function to get current user's ID
   const getCurrentUserId = () => {
     const user = authUtils.getUser();
-    return user?.id || user?.user_id || null;
+    console.log('Current user object:', user); // Debug log
+    // Check various possible field names
+    return user?.id || user?.user_id || user?.ID || null;
   };
 
   // Helper functions to filter videos
   const getMyVideos = () => {
     const userId = getCurrentUserId();
+    console.log('My user ID:', userId); // Debug log
     if (!userId) return [];
-    return videos.filter(v => v.user_id === userId);
+    const myVids = videos.filter(v => {
+      console.log(`Video ${v.id} user_id: ${v.user_id}, comparing to: ${userId}`); // Debug log
+      return v.user_id === userId;
+    });
+    console.log('My videos:', myVids); // Debug log
+    return myVids;
   };
 
   const getOtherPublicVideos = () => {
     const userId = getCurrentUserId();
-    if (!userId) return videos.filter(v => v.is_public);
-    return videos.filter(v => v.is_public && v.user_id !== userId);
+    if (!userId) {
+      console.log('No user ID, showing all public videos'); // Debug log
+      return videos.filter(v => v.is_public);
+    }
+    const otherVids = videos.filter(v => v.is_public && v.user_id !== userId);
+    console.log('Other public videos:', otherVids); // Debug log
+    return otherVids;
   };
 
   // Fetch videos from backend
@@ -251,6 +265,19 @@ export default function VideoPlayerPage() {
       setSendingMessage(false);
     }
   };
+
+  // Auto-select video from URL parameter
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const videoId = params.get("id"); // Changed from "videoId" to "id"
+
+    if (videoId && videos.length > 0) {
+      const video = videos.find(v => v.id === videoId);
+      if (video) {
+        handleVideoSelect(video);
+      }
+    }
+  }, [location.search, videos]); // Re-run effect if URL changes or videos list updates
 
   return (
     <div className="video-player-page">

@@ -453,6 +453,8 @@ k6 run load-test.js
 | [30-31/10]    | Backend/Frontend    | [3.0]      | improved comment sections   |
 | [03/11] | Frontend/Backend| [10.0] | comment sections with privacy flow and implementation with main branch|
 | [04/11] | Documentation | [2.0] | Working on report |
+| [05/11] | Frontend | [2.0] | New contact and aboutus pages, and link to the discord on index pages |
+
 
 | **Total** |                     | **[XX.X]** |                                     |
 

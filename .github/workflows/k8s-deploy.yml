@@ -141,7 +141,7 @@ jobs:
       - name: Deploy Auth Service
         run: |
           echo "Deploying Auth Service..."
-          kubectl apply -f 7project/auth-service-deployment.yaml
+          kubectl apply -f 7project/deployment/auth-service-deployment.yaml
           
           # Update image to use new version
           kubectl set image deployment/auth-service \
@@ -154,7 +154,7 @@ jobs:
       - name: Deploy Upload Service
         run: |
           echo "Deploying Upload Service..."
-          kubectl apply -f 7project/upload-service-deployment.yaml
+          kubectl apply -f 7project/deployment/upload-service-deployment.yaml
           
           # Update image to use new version
           kubectl set image deployment/upload-service \
@@ -167,7 +167,7 @@ jobs:
       - name: Deploy Comment Service
         run: |
           echo "Deploying Comment Service..."
-          kubectl apply -f 7project/comment-service-deployment.yaml
+          kubectl apply -f 7project/deployment/comment-service-deployment.yaml
           
           # Update image to use new version
           kubectl set image deployment/comment-service \
@@ -180,7 +180,7 @@ jobs:
       - name: Deploy Frontend
         run: |
           echo "Deploying Frontend..."
-          kubectl apply -f 7project/frontend-deployment.yaml
+          kubectl apply -f 7project/deployment/frontend-deployment.yaml
           
           # Update image to use new version
           kubectl set image deployment/frontend \
@@ -193,7 +193,7 @@ jobs:
       - name: Deploy Ingress and Services
         run: |
           echo "Deploying Ingress..."
-          kubectl apply -f 7project/ingress.yaml || true
+          kubectl apply -f 7project/deployment/ingress.yaml || true
           
           # Wait for ingress to be ready
           sleep 10

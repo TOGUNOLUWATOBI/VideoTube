@@ -1,1 +1,0 @@
-# TERRAFORM (Infrastruture/resource provisioning)

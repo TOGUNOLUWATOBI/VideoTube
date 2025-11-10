@@ -332,190 +332,201 @@ export default function VideoPlayerPage() {
           </div>
         ) : (
           <div className="video-container">
-            {/* Your Videos Section - Shows all user's videos (public and private) */}
-            {authUtils.isAuthenticated() && getMyVideos().length > 0 && (
-              <div className="video-section">
-                <h2>Your Videos 📹</h2>
-                <div className="video-list">
-                  {getMyVideos().map((video) => (
-                    <div
-                      key={video.id}
-                      className={`video-item ${selectedVideo?.id === video.id ? "selected" : ""}`}
-                      onClick={() => handleVideoSelect(video)}
-                    >
-                      <div>
-                        <strong>{video.title}</strong>
-                        {!video.is_public && <span style={{ marginLeft: '8px', fontSize: '0.9em' }}>🔒</span>}
-                        {video.is_public && <span style={{ marginLeft: '8px', fontSize: '0.9em' }}>🌐</span>}
-                      </div>
-                      <span className={`video-status ${video.status}`}>
-                        {video.status === 'ready' ? '✓ Ready' :
-                         video.status === 'processing' ? '⏳ Processing' :
-                         video.status === 'queued' ? '⏸ Queued' :
-                         video.status}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Public Videos Section - Shows other users' public videos */}
-            {getOtherPublicVideos().length > 0 && (
-              <div className="video-section">
-                <h2>Public Videos 🌐</h2>
-                <div className="video-list">
-                  {getOtherPublicVideos().map((video) => (
-                    <div
-                      key={video.id}
-                      className={`video-item ${selectedVideo?.id === video.id ? "selected" : ""}`}
-                      onClick={() => handleVideoSelect(video)}
-                    >
-                      <div>
-                        <strong>{video.title}</strong>
-                      </div>
-                      <span className={`video-status ${video.status}`}>
-                        {video.status === 'ready' ? '✓ Ready' :
-                         video.status === 'processing' ? '⏳ Processing' :
-                         video.status === 'queued' ? '⏸ Queued' :
-                         video.status}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Video player */}
-            {selectedVideo && (
-              <div className="video-player">
-                <h3>{selectedVideo.title}</h3>
-
-                {videoUrls ? (
-                  <>
-                    <div className="quality-selector">
-                      <label>Quality:</label>
-                      <select
-                        value={selectedQuality}
-                        onChange={(e) => setSelectedQuality(e.target.value)}
+            {/* Left Sidebar - Scrollable Video Lists */}
+            <div className="video-sidebar">
+              {/* Your Videos Section - Shows all user's videos (public and private) */}
+              {authUtils.isAuthenticated() && getMyVideos().length > 0 && (
+                <div className="video-section">
+                  <h2>Your Videos 📹</h2>
+                  <div className="video-list">
+                    {getMyVideos().map((video) => (
+                      <div
+                        key={video.id}
+                        className={`video-item ${selectedVideo?.id === video.id ? "selected" : ""}`}
+                        onClick={() => handleVideoSelect(video)}
                       >
-                        {videoUrls.hd_1080 && <option value="hd_1080">1080p Full HD</option>}
-                        {videoUrls.hd_720 && <option value="hd_720">720p HD</option>}
-                        {videoUrls.sd_480 && <option value="sd_480">480p SD</option>}
-                        {videoUrls.sd_360 && <option value="sd_360">360p</option>}
-                      </select>
-                    </div>
-                    <div className="video-player-wrapper">
-                      <video
-                        key={videoUrls[selectedQuality]}
-                        controls
-                        controlsList="nodownload"
-                        style={{ width: '100%', maxHeight: '600px' }}
-                        onError={(e) => {
-                          console.error('Video playback error:', e);
-                          setError('Failed to load video. The signed URL might have expired.');
-                        }}
-                      >
-                        <source src={videoUrls[selectedQuality]} type="video/mp4" />
-                        Your browser does not support the video tag.
-                      </video>
-                    </div>
-                  </>
-                ) : (
-                  <p>{selectedVideo.status === 'transcoding'
-                    ? '🎬 Your video is being transcoded. Please check back soon!'
-                    : selectedVideo.status === 'pending'
-                    ? '⏳ Video is queued for transcoding.'
-                    : `Video is ${selectedVideo.status}. Please wait.`}</p>
-                )}
-
-                {/* Message composer and Discord messages */}
-                {selectedVideo.is_public && (
-                  <>
-                  <div style={{ marginBottom: 20, marginTop:20 }}>
-                    <a
-                      href={`https://discord.com/channels/1430203860458147933/${discordChannelId}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn btn-primary"
-                    >
-                      Open Discord Channel
-                    </a>
-                    </div>
-                    <div className="message-composer">
-                      <div className="composer-header">
-                        <div className="composer-title">Send a message</div>
-                        <div className="sending-indicator">
-                          {sendingMessage ? "Sending..." : discordChannelId ? "Connected" : "No channel"}
+                        <div>
+                          <strong>{video.title}</strong>
+                          {!video.is_public && <span style={{ marginLeft: '8px', fontSize: '0.9em' }}>🔒</span>}
+                          {video.is_public && <span style={{ marginLeft: '8px', fontSize: '0.9em' }}>🌐</span>}
                         </div>
+                        <span className={`video-status ${video.status}`}>
+                          {video.status === 'ready' ? '✓ Ready' :
+                           video.status === 'processing' ? '⏳ Processing' :
+                           video.status === 'queued' ? '⏸ Queued' :
+                           video.status}
+                        </span>
                       </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
-                      <form onSubmit={handleSendMessage} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                        <textarea
-                          className="composer-textarea"
-                          value={newMessage}
-                          onChange={(e) => setNewMessage(e.target.value)}
-                          placeholder={discordChannelId ? "Write a message..." : "No Discord channel."}
-                          rows={3}
-                          disabled={!discordChannelId || sendingMessage}
-                        />
+              {/* Public Videos Section - Shows other users' public videos */}
+              {getOtherPublicVideos().length > 0 && (
+                <div className="video-section">
+                  <h2>Public Videos 🌐</h2>
+                  <div className="video-list">
+                    {getOtherPublicVideos().map((video) => (
+                      <div
+                        key={video.id}
+                        className={`video-item ${selectedVideo?.id === video.id ? "selected" : ""}`}
+                        onClick={() => handleVideoSelect(video)}
+                      >
+                        <div>
+                          <strong>{video.title}</strong>
+                        </div>
+                        <span className={`video-status ${video.status}`}>
+                          {video.status === 'ready' ? '✓ Ready' :
+                           video.status === 'processing' ? '⏳ Processing' :
+                           video.status === 'queued' ? '⏸ Queued' :
+                           video.status}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
 
-                        <div className="composer-actions">
-                          <div className="composer-helpers">
-                            <span style={{color: 'var(--text-light)'}}>{sendError ? sendError : ""}</span>
-                          </div>
+            {/* Right Side - Video Player */}
+            <div className="video-player-container">
+              {selectedVideo ? (
+                <div className="video-player">
+                  <h3>{selectedVideo.title}</h3>
 
-                          <div style={{ display: 'flex', gap: 8 }}>
-                            <button
-                              type="button"
-                              onClick={() => setNewMessage("")}
-                              disabled={sendingMessage}
-                              className="btn btn-secondary"
-                              aria-label="Cancel message"
-                            >
-                              Cancel
-                            </button>
-                            <button
-                              type="submit"
-                              disabled={!discordChannelId || sendingMessage || !newMessage.trim()}
-                              className="btn btn-primary"
-                              aria-label="Send to Discord"
-                            >
-                              {sendingMessage ? "Sending..." : "Send to Discord"}
-                            </button>
+                  {videoUrls ? (
+                    <>
+                      <div className="quality-selector">
+                        <label>Quality:</label>
+                        <select
+                          value={selectedQuality}
+                          onChange={(e) => setSelectedQuality(e.target.value)}
+                        >
+                          {videoUrls.hd_1080 && <option value="hd_1080">1080p Full HD</option>}
+                          {videoUrls.hd_720 && <option value="hd_720">720p HD</option>}
+                          {videoUrls.sd_480 && <option value="sd_480">480p SD</option>}
+                          {videoUrls.sd_360 && <option value="sd_360">360p</option>}
+                        </select>
+                      </div>
+                      <div className="video-player-wrapper">
+                        <video
+                          key={videoUrls[selectedQuality]}
+                          controls
+                          controlsList="nodownload"
+                          style={{ width: '100%', maxHeight: '600px' }}
+                          onError={(e) => {
+                            console.error('Video playback error:', e);
+                            setError('Failed to load video. The signed URL might have expired.');
+                          }}
+                        >
+                          <source src={videoUrls[selectedQuality]} type="video/mp4" />
+                          Your browser does not support the video tag.
+                        </video>
+                      </div>
+                    </>
+                  ) : (
+                    <p>{selectedVideo.status === 'transcoding'
+                      ? '🎬 Your video is being transcoded. Please check back soon!'
+                      : selectedVideo.status === 'pending'
+                      ? '⏳ Video is queued for transcoding.'
+                      : `Video is ${selectedVideo.status}. Please wait.`}</p>
+                  )}
+
+                  {/* Message composer and Discord messages */}
+                  {selectedVideo.is_public && (
+                    <>
+                    <div style={{ marginBottom: 20, marginTop:20 }}>
+                      <a
+                        href={`https://discord.com/channels/1430203860458147933/${discordChannelId}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn-primary"
+                      >
+                        Open Discord Channel
+                      </a>
+                      </div>
+                      <div className="message-composer">
+                        <div className="composer-header">
+                          <div className="composer-title">Send a message</div>
+                          <div className="sending-indicator">
+                            {sendingMessage ? "Sending..." : discordChannelId ? "Connected" : "No channel"}
                           </div>
                         </div>
-                      </form>
-                    </div>
 
-                    <div className="discord-messages">
-                      <h4>Discord Discussion</h4>
-                      {discordLoading ? (
-                        <p>Loading messages...</p>
-                      ) : discordError ? (
-                        <p className="error-message">{discordError}</p>
-                      ) : safeMessages.length === 0 ? (
-                        <p>No messages yet. Be the first to comment!</p>
-                      ) : (
-                        <div className="message-grid">
-                          {safeMessages.map((msg, index) => (
-                            <div key={msg.id || index} className="message-card">
-                              <div className="message-header">
-                                <span className="message-author">{msg.author}</span>
-                                <span className="message-date">
-                                  {new Date(msg.timestamp).toLocaleString()}
-                                </span>
-                              </div>
-                              <p className="message-content">{msg.content}</p>
+                        <form onSubmit={handleSendMessage} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                          <textarea
+                            className="composer-textarea"
+                            value={newMessage}
+                            onChange={(e) => setNewMessage(e.target.value)}
+                            placeholder={discordChannelId ? "Write a message..." : "No Discord channel."}
+                            rows={3}
+                            disabled={!discordChannelId || sendingMessage}
+                          />
+
+                          <div className="composer-actions">
+                            <div className="composer-helpers">
+                              <span style={{color: 'var(--text-light)'}}>{sendError ? sendError : ""}</span>
                             </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
+
+                            <div style={{ display: 'flex', gap: 8 }}>
+                              <button
+                                type="button"
+                                onClick={() => setNewMessage("")}
+                                disabled={sendingMessage}
+                                className="btn btn-secondary"
+                                aria-label="Cancel message"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="submit"
+                                disabled={!discordChannelId || sendingMessage || !newMessage.trim()}
+                                className="btn btn-primary"
+                                aria-label="Send to Discord"
+                              >
+                                {sendingMessage ? "Sending..." : "Send to Discord"}
+                              </button>
+                            </div>
+                          </div>
+                        </form>
+                      </div>
+
+                      <div className="discord-messages">
+                        <h4>Discord Discussion</h4>
+                        {discordLoading ? (
+                          <p>Loading messages...</p>
+                        ) : discordError ? (
+                          <p className="error-message">{discordError}</p>
+                        ) : safeMessages.length === 0 ? (
+                          <p>No messages yet. Be the first to comment!</p>
+                        ) : (
+                          <div className="message-grid">
+                            {safeMessages.map((msg, index) => (
+                              <div key={msg.id || index} className="message-card">
+                                <div className="message-header">
+                                  <span className="message-author">{msg.author}</span>
+                                  <span className="message-date">
+                                    {new Date(msg.timestamp).toLocaleString()}
+                                  </span>
+                                </div>
+                                <p className="message-content">{msg.content}</p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              ) : (
+                <div className="no-video-selected">
+                  <div className="empty-state-icon">🎬</div>
+                  <h3>Select a video to watch</h3>
+                  <p>Choose from your videos or public videos on the left</p>
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>

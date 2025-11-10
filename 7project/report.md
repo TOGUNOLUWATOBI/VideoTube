@@ -13,7 +13,6 @@
 
 **Brief Description**:
 
- 
 Our objective is to get a cloud based video streaming platform that allows users to upload, process, and stream videos seamlessly from anywhere. It automatically handles video transcoding, storage, and delivery through a CDN ensuring fast and reliable playback. The platform also enables community interaction through a comments service creating an engaging viewing experience. 
 
 We can get a idea of our project with the following section that provide a architecture overview of the project.
@@ -137,25 +136,25 @@ The following dependencies are required for the application to run correctly:
 
 #### Frontend (React)
 Installed via `npm install`  
-- **react** — core frontend library for building the user interface  
-- **react-dom** — DOM rendering for React  
-- **axios** — HTTP client for API calls  
-- **react-router-dom** — for routing between pages  
-- **tailwindcss** — CSS framework for styling  
-- **dotenv** — for managing environment variables  
+- react — core frontend library for building the user interface
+- react-dom — DOM rendering for React
+- axios — HTTP client for API calls
+- react-router-dom — for routing between pages
+- tailwindcss — CSS framework for styling
+- **dotenv** — for managing environment variables
 
 #### Backend (Go)
 Installed via `go mod tidy`  
-- **github.com/gorilla/mux** — HTTP router for handling routes  
-- **github.com/dgrijalva/jwt-go** — for JSON Web Token authentication  
-- **github.com/lib/pq** — PostgreSQL database driver  
-- **cloud.google.com/go/storage** — for uploading and accessing videos in Google Cloud Storage  
-- **google.golang.org/api/transcoder/v1** — for using the GCP Transcoder API  
-- **github.com/stretchr/testify** — for unit and integration testing  
+- github.com/gorilla/mux — HTTP router for handling routes  
+- github.com/dgrijalva/jwt-go — for JSON Web Token authentication  
+- github.com/lib/pq — PostgreSQL database driver  
+- cloud.google.com/go/storage — for uploading and accessing videos in Google Cloud Storage  
+- google.golang.org/api/transcoder/v1 — for using the GCP Transcoder API  
+- github.com/stretchr/testify — for unit and integration testing  
 
 #### Testing and CI/CD
-- **k6** — for performance testing  
-- **SonarCloud/SonarQube** — for static code analysis  
+- k6 — for performance testing  
+- SonarCloud/SonarQube — for static code analysis  
 ```
 To get our project working on any computer : we provide all the build instructions =>
 
@@ -178,8 +177,6 @@ git clone https://github.com/dat515-2025/Group-20.git
 # Navigate into the project
 cd Group-20
 ```
-
-At this point, you're in the root directory: `VideoTube/Group-20/`
 
 ### 2. Install Dependencies
 
@@ -255,10 +252,10 @@ docker compose build
 Before deploying, ensure you have the necessary secrets configured. If you're using GitHub Actions for deployment, these secrets should be set in your repository:
 
 **Required GitHub Secrets:**
-- `GCP_SERVICE_ACCOUNT_KEY` - Service account JSON key for Google Cloud Platform ✅
-- `DOCKER_USERNAME` - Your Docker Hub username ✅
-- `DOCKER_PASSWORD` - Your Docker Hub password ✅
-- `KUBECONFIG` - Kubernetes cluster configuration (for K8s deployment) ✅
+- `GCP_SERVICE_ACCOUNT_KEY` - Service account JSON key for Google Cloud Platform
+- `DOCKER_USERNAME` - Your Docker Hub username
+- `DOCKER_PASSWORD` - Your Docker Hub password
+- `KUBECONFIG` - Kubernetes cluster configuration (for K8s deployment)
 
 To set these secrets:
 1. Go to your GitHub repository
@@ -266,9 +263,8 @@ To set these secrets:
 3. Add each secret with its corresponding value
 
 For local deployment, create `.env` files in each service directory with the required environment variables (see each service's README for specific variables needed).
-````markdown
-## Deployment Instructions
 
+## Deployment Instructions
 Now that we've built all the Docker images, let's deploy them. We'll cover both local deployment (for testing) and cloud deployment (for production).
 
 ### Local Deployment
@@ -352,9 +348,9 @@ docker-compose logs -f comment-service
 
 #### Stopping Local Services
 
-When you're done testing locally, you can stop the services:
+When done testing locally, Stop the services:
 ```bash
-# Stop the comment service (you're currently in comment-service/)
+# Stop the comment service
 docker-compose down
 
 # Move to upload-service and stop it
@@ -373,127 +369,239 @@ docker-compose down
 docker ps
 ```
 
-### Cloud Deployment
+### Cloud Deployment (Kubernetes via GitHub Actions)
 
-Our cloud deployment uses GitHub Actions for CI/CD. When you push code to the `main` or `production` branch, the deployment pipeline automatically runs through four phases:
+Our production deployment uses an automated CI/CD pipeline powered by GitHub Actions. The workflow is defined in `.github/workflows/k8s-deploy.yml` and automatically deploys to a Kubernetes cluster whenever code is pushed to `main` or `production` branches.
 
 #### Deployment Pipeline Overview
 
-**Phase 1: Build Phase 🔨**
-- Builds Docker images for all services (auth, upload, comment, frontend)
-- Tags images with version numbers and commit SHA
-- Pushes images to Docker Hub
-- Uses caching for faster builds
+The deployment process consists of 4 major jobs that run sequentially:
 
-**Phase 2: VM Setup Phase 🖥**
-- Creates a GCP Compute Engine VM (if it doesn't exist yet)
-  - Instance name: `videotube-services`
-  - Zone: `us-central1-a`
-  - Machine type: `e2-medium` (2 vCPU, 4GB RAM)
-  - Operating System: Ubuntu 22.04 LTS
-- Installs Docker and Docker Compose automatically
-- Configures firewall rules
 
-**Phase 3: Deployment Phase 🚀**
-- Opens firewall ports (8081, 8082, 8083) for the services
-- Copies `docker-compose.yml` and `.env` files to the VM
-- Pulls the latest Docker images from Docker Hub
-- Starts all services using docker-compose
-- Each service gets its own PostgreSQL database instance
-
-**Phase 4: Frontend Phase 🌐**
-- Builds the React frontend with production API URLs
-- Deploys static files to Google Cloud Storage
-- Configures the bucket for public website hosting
-- Makes the application accessible via a public URL
-
-#### Triggering Cloud Deployment
-
-To deploy to the cloud, simply push your changes:
+**Job 1: Version Generation**
+First, the workflow generates a unique version for this deployment:
 
 ```bash
-# Navigate to the project root if you're not already there
-# From comment-service, go back to root
+# Version format: YYYYMMDD-HHMMSS-<7-char-sha>
+# Example: 20251109-143022-a1b2c3d
+
+TIMESTAMP=$(date +%Y%m%d-%H%M%S)
+SHORT_SHA=$(echo ${{ github.sha }} | cut -c1-7)
+VERSION="${TIMESTAMP}-${SHORT_SHA}"
+```
+
+This version is used to tag Docker images, making it easy to track which code is deployed and enabling rollbacks if needed.
+
+Job 2: Build and Push Docker Images
+
+The workflow builds Docker images for all services in parallel using a matrix strategy:
+
+Services built:
+- videotube-auth (Authentication service)
+- videotube-upload (Upload service)
+- videotube-comment (Comment service)
+- videotube-frontend (React frontend)
+
+Each image is tagged with three tags:
+```bash
+# 1. Latest tag (for development)
+your-dockerhub/videotube-auth:latest
+
+# 2. Full version tag (for production tracking)
+your-dockerhub/videotube-auth:20251109-143022-a1b2c3d
+
+# 3. Short SHA tag (for quick reference)
+your-dockerhub/videotube-auth:a1b2c3d
+```
+
+Build optimizations:
+- Platform: `linux/amd64` (optimized for faster builds)
+- Uses Docker BuildKit with layer caching
+- Cache stored in Docker Hub registry for faster rebuilds
+
+**Job 3: Deploy to Kubernetes Cluster**
+
+Once images are built, the workflow deploys them to the Kubernetes cluster:
+
+1. **Setup and Connection**
+   ```bash
+   # Configure kubectl with cluster credentials
+   kubectl cluster-info
+   kubectl get nodes
+   
+   # Create namespace if it doesn't exist
+   kubectl create namespace videotube
+   ```
+
+2. **Deploy GCP Credentials**
+    ```bash
+   # Create Kubernetes secret for GCP access
+   kubectl create secret generic gcp-credentials \
+     --from-literal=key.json='${{ secrets.GCP_SERVICE_ACCOUNT_KEY }}' \
+     -n videotube
+   ```
+
+3. **Deploy Each Service**
+   
+   For each service (auth, upload, comment, frontend), the workflow:
+   ```bash
+   # Apply the deployment configuration
+   kubectl apply -f 7project/deployment/auth-service-deployment.yaml
+   
+   # Update the image to the new version
+   kubectl set image deployment/auth-service \
+     auth-service=your-dockerhub/videotube-auth:20251109-143022-a1b2c3d \
+     -n videotube
+   
+   # Wait for the rollout to complete (5 minute timeout)
+   kubectl rollout status deployment/auth-service -n videotube --timeout=300s
+   ```
+
+4. **Deploy Ingress**
+   ```bash
+   # Deploy ingress for external access
+   kubectl apply -f 7project/deployment/ingress.yaml
+   ```
+
+5. **Deployment Status Report**
+   
+   The workflow provides a comprehensive status report:
+   ```bash
+   # View all pods
+   kubectl get pods -n videotube
+   
+   # View all services
+   kubectl get svc -n videotube
+   
+   # View ingress and get external IP
+   kubectl get ingress -n videotube
+   ```
+
+**Job 4: Health Check**
+
+Finally, the workflow verifies that everything is running correctly:
+
+1. **Pod Health Check**
+   ```bash
+   # Wait for pods to stabilize
+   sleep 30
+   
+   # Check for any failed pods
+   kubectl get pods -n videotube --field-selector=status.phase!=Running
+   ```
+
+2. **Endpoint Testing**
+   ```bash
+   # Test auth service
+   curl -k "https://INGRESS_IP/api/v1/auth/healthz"
+   
+   # Test upload service
+   curl -k "https://INGRESS_IP/api/v1/upload/healthz"
+   
+   # Test frontend
+   curl -k "https://INGRESS_IP/"
+   ```
+
+#### Triggering a Deployment
+
+To deploy changes to production:
+
+```bash
+# Navigate back to project root
 cd ../../../
 
-# You're now at: VideoTube/Group-20/
 
-# Add your changes
+# Stage changes
 git add .
 
-# Commit your changes
-git commit -m "Your deployment message"
+# Commit with a descriptive message
+git commit -m "feat: add new feature or fix bug"
 
-# Push to trigger deployment
+# Push to trigger the deployment
 git push origin main
 
-# The GitHub Actions workflow will automatically start
-# You can monitor progress at: https://github.com/your-repo/actions
+# The workflow starts automatically
+# Monitor progress at: https://github.com/dat515-2025/Group-20/actions
 ```
 
-The deployment process takes approximately 10-15 minutes to complete.
+The entire deployment process takes approximately 10-15 minutes and includes:
+- Building 4 Docker images
+- Pushing to Docker Hub
+- Deploying to Kubernetes
+- Rolling update with zero downtime
+- Health checks and verification
 
-#### Kubernetes Deployment (Advanced)
+#### Manual Deployment Trigger
 
-For production-grade deployment with auto-scaling and high availability, we use Kubernetes:
+Trigger a deployment manually without pushing code:
+
+1. Go to GitHub repository: `https://github.com/dat515-2025/Group-20`
+2. Navigate to: **Actions** tab
+3. Select: **Deploy to Kubernetes** workflow
+4. Click: **Run workflow** button
+5. Select branch: `main` or `production`
+6. Click: **Run workflow**
+
+#### Accessing Deployment
+
+After successful deployment, the workflow displays access URLs in the GitHub Actions summary:
+
+```
+Application URL: https://INGRESS_IP.nip.io
+Auth Service: https://INGRESS_IP.nip.io/api/v1/auth
+Upload Service: https://INGRESS_IP.nip.io/api/v1/upload
+Comment Service: https://INGRESS_IP.nip.io/api/v1/comment
+```
+
+#### Deployment Configuration
+
+The deployment is configured in:
+- **Workflow**: `.github/workflows/k8s-deploy.yml`
+- **Kubernetes manifests**: `7project/deployment/*.yaml`
+- **Namespace**: `videotube`
+- **Image registry**: Docker Hub
+
+Required GitHub Secrets:
+- `DOCKER_USERNAME` - Docker Hub username
+- `DOCKER_PASSWORD` - Docker Hub password or access token
+- `KUBECONFIG` - Base64-encoded Kubernetes config file
+- `GCP_SERVICE_ACCOUNT_KEY` - GCP service account JSON key
+
+#### Rollback a Deployment
+
+If you need to rollback to a previous version:
 
 ```bash
-# Navigate to the deployment folder
-cd 7project/deployment
+# Connect to Kubernetes cluster
+kubectl config use-context your-cluster
 
-# Deploy all services to Kubernetes
-kubectl apply -f auth-service-deployment.yaml
-kubectl apply -f upload-service-deployment.yaml
-kubectl apply -f comment-service-deployment.yaml
-kubectl apply -f frontend-deployment.yaml
+# View deployment history
+kubectl rollout history deployment/auth-service -n videotube
 
-# Deploy ingress for routing
-kubectl apply -f ingress.yaml
+# Rollback to previous version
+kubectl rollout undo deployment/auth-service -n videotube
 
-# Deploy monitoring stack (optional)
-kubectl apply -f monitoring-stack-fixed.yaml
+# Or rollback to a specific revision
+kubectl rollout undo deployment/auth-service --to-revision=2 -n videotube
 
-# Check deployment status
-kubectl get pods -n videotube
-kubectl get services -n videotube
-kubectl get ingress -n videotube
+# Check rollback status
+kubectl rollout status deployment/auth-service -n videotube
 ```
 
-For detailed Kubernetes deployment instructions, see the [Deployment README](./deployment/README.md).
+#### Monitoring Deployments
 
-### Verification
-
-After deployment (local or cloud), verify that all services are running correctly:
+Watch deployment in real-time:
 
 ```bash
-# For local deployment:
-# Test auth service health
-curl http://localhost:8081/api/v1/auth/healthz
+# Watch pods during deployment
+kubectl get pods -n videotube -w
 
-# Test upload service health
-curl http://localhost:8082/api/v1/upload/healthz
+# View recent events
+kubectl get events -n videotube --sort-by='.lastTimestamp'
 
-# Test comment service health
-curl http://localhost:8083/api/v1/comment/healthz
-
-# For cloud deployment (replace <EXTERNAL_IP> with your VM's IP):
-# Test auth service
-curl http://<EXTERNAL_IP>:8081/api/v1/auth/healthz
-
-# Test upload service
-curl http://<EXTERNAL_IP>:8082/api/v1/upload/healthz
-
-# For Kubernetes deployment:
-# Get the ingress IP
-kubectl get ingress -n videotube
-
-# Test through ingress
-curl https://<INGRESS_IP>/api/v1/auth/healthz
-curl https://<INGRESS_IP>/api/v1/upload/healthz
+# Check logs of a specific service
+kubectl logs -f deployment/auth-service -n videotube
 ```
-
-If all health checks return `200 OK` or `{"status": "healthy"}`, your deployment is successful! 🎉
-````markdown
 ## Testing Instructions
 
 Testing ensures that our VideoTube application works correctly at every level - from individual functions to the entire system working together. Let's walk through how to run different types of tests.
@@ -503,12 +611,10 @@ Testing ensures that our VideoTube application works correctly at every level - 
 First, let's navigate to the project root to run our tests:
 
 ```bash
-# If you're coming from the deployment section, you might be in different locations
-# Let's go back to the project root
+# Go back to the project root
 cd ~/VideoTube/Group-20
 ```
 
-You're now in: `VideoTube/Group-20/`
 
 ### Testing Individual Services
 
@@ -530,7 +636,6 @@ go test ./tests/... -v
 # - Profile management
 ```
 
-You're now in: `VideoTube/Group-20/7project/services/auth-service/`
 
 #### Testing the Upload Service
 
@@ -550,8 +655,6 @@ go test ./tests/... -v
 # - Transcoder API calls
 # - Thumbnail generation
 ```
-
-You're now in: `VideoTube/Group-20/7project/services/upload-service/`
 
 ### Running Tests by Type
 
@@ -593,7 +696,7 @@ cd ../upload-service
 go test ./tests/integration/... -v
 ```
 
-**Note**: Integration tests require:
+Note: Integration tests require:
 - PostgreSQL database running (via Docker Compose)
 - Environment variables configured
 - GCP credentials for cloud integration tests
@@ -633,8 +736,6 @@ k6 run --vus 10 --duration 30s load-test.js
 k6 run --vus 50 --duration 60s load-test.js
 ```
 
-You're now in: `VideoTube/Group-20/7project/tests/performance/`
-
 The performance tests will output:
 - Request rates (requests per second)
 - Response times (p95, p99 percentiles)
@@ -661,7 +762,7 @@ cd ..
 
 ### Viewing Test Results
 
-After running tests, you can view detailed results:
+After running tests, View detailed results:
 
 ```bash
 # Test output appears in the terminal
@@ -683,7 +784,7 @@ Our GitHub Actions workflow automatically runs tests on every push:
 2. **On Push to Main**: Runs full test suite including e2e tests
 3. **Scheduled**: Runs performance tests daily
 
-You can view test results in the GitHub Actions tab of the repository.
+View test results in the GitHub Actions tab of the repository.
 
 ### Test Coverage
 
@@ -701,7 +802,6 @@ go tool cover -html=coverage.out -o coverage.html
 ```
 
 This helps identify which parts of the code need more testing.
-````
 
 ## Usage Examples
 
@@ -726,11 +826,11 @@ This helps identify which parts of the code need more testing.
 
 ## Presentation Video
 
-**YouTube Link**: [Insert your YouTube link here]
+YouTube Link: [Insert your YouTube link here]
 
-**Duration**: [X minutes Y seconds]
+Duration: [X minutes Y seconds]
 
-**Video Includes**:
+Video Includes:
 
 - [ ] Project overview and architecture
 - [ ] Live demonstration of key features
@@ -769,18 +869,18 @@ This helps identify which parts of the code need more testing.
 
 | Task/Component                                                      | Assigned To | Status         | Time Spent | Difficulty | Notes       |
 | ------------------------------------------------------------------- | ----------- |----------------| ---------- | ---------- | ----------- |
-| [Project Setup & Repository]                                         | Oluwatobi/Romain | ✅ Complete     | [1 hours]  | Easy    | 3 folders : Projet / Design / Meetings |
-| [Design Document](https://github.com/dat515-2025/Group-20/tree/main/6design)         | Oluwatobi/Romain | ✅ Complete     | [9 hours]  | Medium     | We simplified our initial architecture diagram |
-| [Backend API Development](https://github.com/dat515-2025/Group-20/tree/main/7project/services) | Oluwatobi/Romain| 🔄 In Progress | [41 hours]  | Hard       | [Any notes] |
-| [Database Setup & Models](https://github.com/dat515-2025/Group-20/tree/main/7project/services) | Oluwatobi/Romain     | ✅ Complete | [X hours]  | Medium     | [Any notes] |
-| [Frontend Development](https://github.com/dat515-2025/Group-20/tree/main/7project/frontend)    | Romain/Oluwatobi| ✅ Complete | [44 hours]  | Medium     | [Any notes] |
-| [Docker Configuration](https://github.com/dat515-2025/Group-20/blob/main/.github/workflows/deploy.yml)    | Oluwatobi      | 🔄 In Progress | [X hours]  | Easy       | [Any notes] |
-| [Cloud Deployment](https://github.com/dat515-2025/Group-20/blob/main/7project/GCP_VM_DEPLOYMENT.md)        | Oluwatobi      | 🔄 In Progress | [15 hours]  | Hard       | [Any notes] |
-| [Testing Implementation](https://github.com/dat515-2025/Group-20/tree/main/7project/tests)  | Oluwatobi      | 🔄 In Progress | [7 hours]  | Medium     | [Any notes] |
-| [Documentation](https://github.com/dat515-2025/Group-20/blob/main/7project/report.md)           | Romain      | 🔄 In Progress | [5 hours]  | Easy       | [Any notes] |
-| [Presentation Video]("""")      | Romain      | ❌ Not Started  | [X hours]  | Medium     | [Any notes] |
+| [Project Setup & Repository]                                         | Oluwatobi/Romain | Complete     | [1 hours]  | Easy    | 3 folders : Projet / Design / Meetings |
+| [Design Document](https://github.com/dat515-2025/Group-20/tree/main/6design)         | Oluwatobi/Romain | Complete     | [9 hours]  | Medium     | We simplified our initial architecture diagram |
+| [Backend API Development](https://github.com/dat515-2025/Group-20/tree/main/7project/services) | Oluwatobi/Romain| In Progress | [41 hours]  | Hard       | [Any notes] |
+| [Database Setup & Models](https://github.com/dat515-2025/Group-20/tree/main/7project/services) | Oluwatobi/Romain     | Complete | [X hours]  | Medium     | [Any notes] |
+| [Frontend Development](https://github.com/dat515-2025/Group-20/tree/main/7project/frontend)    | Romain/Oluwatobi| Complete | [44 hours]  | Medium     | [Any notes] |
+| [Docker Configuration](https://github.com/dat515-2025/Group-20/blob/main/.github/workflows/deploy.yml)    | Oluwatobi      | In Progress | [X hours]  | Easy       | [Any notes] |
+| [Cloud Deployment](https://github.com/dat515-2025/Group-20/blob/main/7project/GCP_VM_DEPLOYMENT.md)        | Oluwatobi      | In Progress | [15 hours]  | Hard       | [Any notes] |
+| [Testing Implementation](https://github.com/dat515-2025/Group-20/tree/main/7project/tests)  | Oluwatobi      | In Progress | [7 hours]  | Medium     | [Any notes] |
+| [Documentation](https://github.com/dat515-2025/Group-20/blob/main/7project/report.md)           | Romain      | In Progress | [5 hours]  | Easy       | [Any notes] |
+| [Presentation Video]("""")      | Romain      | Not Started  | [X hours]  | Medium     | [Any notes] |
 
-**Legend**: ✅ Complete | 🔄 In Progress | ⏳ Pending | ❌ Not Started
+Legend: Complete | In Progress | Pending | Not Started
 
 ## Hour Sheet
 

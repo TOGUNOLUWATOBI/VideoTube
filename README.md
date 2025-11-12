@@ -5,7 +5,6 @@ Group 20 - DAT515 2025
 ## Team
 - Romain Auchet
 - Oluwatobi Togun
-- Kedirdin Keyser
 
 ## Structure
 - `6design/` - Design documentation drafts and assets

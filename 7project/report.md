@@ -9,7 +9,6 @@
 
 - 289191, Romain Auchet, RomainAuchet
 - 292832, Oluwatobi Togun, TOGUNOLUWATOBI
-- 292667, Kedirdin Keyser, kedikeys
 
 **Brief Description**:
 
@@ -826,9 +825,9 @@ This helps identify which parts of the code need more testing.
 
 ## Presentation Video
 
-YouTube Link: [Insert your YouTube link here]
+YouTube Link: [(https://www.youtube.com/watch?v=eKJMjmPt1TA)]
 
-Duration: [X minutes Y seconds]
+Duration: [9 minutes 0 seconds]
 
 Video Includes:
 
@@ -875,10 +874,10 @@ Video Includes:
 | [Database Setup & Models](https://github.com/dat515-2025/Group-20/tree/main/7project/services) | Oluwatobi/Romain     | Complete | [X hours]  | Medium     | [Any notes] |
 | [Frontend Development](https://github.com/dat515-2025/Group-20/tree/main/7project/frontend)    | Romain/Oluwatobi| Complete | [44 hours]  | Medium     | [Any notes] |
 | [Docker Configuration](https://github.com/dat515-2025/Group-20/blob/main/.github/workflows/deploy.yml)    | Oluwatobi      | In Progress | [X hours]  | Easy       | [Any notes] |
-| [Cloud Deployment](https://github.com/dat515-2025/Group-20/blob/main/7project/GCP_VM_DEPLOYMENT.md)        | Oluwatobi      | In Progress | [15 hours]  | Hard       | [Any notes] |
+| [Cloud Deployment](https://github.com/dat515-2025/Group-20/blob/main/7project/GCP_VM_DEPLOYMENT.md)        | Oluwatobi      | Complete | [15 hours]  | Hard       | [Any notes] |
 | [Testing Implementation](https://github.com/dat515-2025/Group-20/tree/main/7project/tests)  | Oluwatobi      | In Progress | [7 hours]  | Medium     | [Any notes] |
 | [Documentation](https://github.com/dat515-2025/Group-20/blob/main/7project/report.md)           | Romain      | In Progress | [5 hours]  | Easy       | [Any notes] |
-| [Presentation Video]("""")      | Romain      | Not Started  | [X hours]  | Medium     | [Any notes] |
+| [Presentation Video](""https://www.youtube.com/watch?v=eKJMjmPt1TA"")      | Romain      | In progress  | [18 hours]  | Medium     | Video editing, recording of the projet demonstration |
 
 Legend: Complete | In Progress | Pending | Not Started
 
@@ -905,9 +904,13 @@ Legend: Complete | In Progress | Pending | Not Started
 | [03/11] | Frontend/Backend| [10.0] | comment sections with privacy flow and implementation with main branch| https://github.com/dat515-2025/Group-20/commit/58127e3cd87c089238c2c6c4ff92be4299874d03|
 | [04/11] | Documentation | [2.0] | Working on report | https://github.com/dat515-2025/Group-20/commit/8acba7a0aaea8efaa51da5ce366c9789b4de012c |
 | [05/11] | Frontend | [2.0] | New contact and aboutus pages, and link to the discord on index pages | https://github.com/dat515-2025/Group-20/commit/bf22382a9b8ea957c15fdb44b8bf6b57e703feca|
+| [09/11] | Video| [1.0] | Recording website demonstration | |
+| [11/11] | Video | [2.0] | Recording website demonstration and video editing ||
+| [12/11] | Video | [10.0] | Recording deployment, code walkthrough and video editing ||
+| [13/11] | Video | [5.0] | video editing ||
 
 
-| **Total** |                     | **[XX.X]** |                                     |
+| **Total** |                     | **[85.0]** |                                     |
 
 ### [Oluwatobi Togun]
 
@@ -965,4 +968,4 @@ I understand now how different services can communicate, how to deploy a project
 
 
 **Report Completion Date**: [Date]
-**Last Updated**: 05/11/2025
+**Last Updated**: 13/11/2025

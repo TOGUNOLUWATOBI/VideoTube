@@ -4,10 +4,10 @@
  | Field | Value (fill in) |
  | -------------- | ---------------------------- |
  | Project Name | Video streaming service |
- | Team Members | Romain Auchet / Oluwatobi Togun / Kedirdin Keyser |
+ | Team Members | Romain Auchet / Oluwatobi Togun |
  | Repository URL | https://github.com/dat515-2025/Group-20 |
- | Version | v0.1 |
- | Last Updated | 2025-09-30 |
+ | Version | v0.2 |
+ | Last Updated | 2025-11-13 |
  
  
  ## 1. Overview

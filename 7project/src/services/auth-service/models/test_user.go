@@ -4,7 +4,7 @@ import (
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
-	
+	"time"
 )
 
 // TestUser model for SQLite tests (without PostgreSQL-specific features)

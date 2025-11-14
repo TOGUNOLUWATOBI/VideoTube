@@ -282,13 +282,13 @@ cd 7project/frontend
 docker run -d -p 3000:80 --name videotube-frontend videotube-frontend
 
 # Option 2: Use Docker Compose (recommended for easier management)
-docker-compose up -d
+docker compose up -d
 
 # Check if the container is running
 docker ps | grep videotube-frontend
 
 # View logs to ensure it started correctly
-docker-compose logs -f
+docker compose logs -f
 
 # The frontend is now accessible at: http://localhost:3000
 ```
@@ -299,7 +299,7 @@ docker-compose logs -f
 cd ../services/auth-service
 
 # Start the service using Docker Compose
-docker-compose up -d
+docker compose up -d
 
 # This will:
 # - Start the auth-service container
@@ -307,7 +307,7 @@ docker-compose up -d
 # - Create necessary database tables (using GORM migrations)
 
 # View the logs to verify it's running
-docker-compose logs -f auth-service
+docker compose logs -f auth-service
 
 # The auth service is now running on: http://localhost:8081
 ```
@@ -319,10 +319,10 @@ docker-compose logs -f auth-service
 cd ../upload-service
 
 # Start the upload service
-docker-compose up -d
+docker compose up -d
 
 # View logs
-docker-compose logs -f upload-service
+docker compose logs -f upload-service
 
 # The upload service is now running on: http://localhost:8082
 # Press Ctrl+C to stop viewing logs
@@ -335,10 +335,10 @@ docker-compose logs -f upload-service
 cd ../comment-service
 
 # Start the comment service
-docker-compose up -d
+docker compose up -d
 
 # View logs
-docker-compose logs -f comment-service
+docker compose logs -f comment-service
 
 # The comment service is now running on: http://localhost:8083
 # Press Ctrl+C to stop viewing logs
@@ -350,19 +350,19 @@ docker-compose logs -f comment-service
 When done testing locally, Stop the services:
 ```bash
 # Stop the comment service
-docker-compose down
+docker compose down
 
 # Move to upload-service and stop it
 cd ../upload-service
-docker-compose down
+docker compose down
 
 # Move to auth-service and stop it
 cd ../auth-service
-docker-compose down
+docker compose down
 
 # Move to frontend and stop it
 cd ../../frontend
-docker-compose down
+docker compose down
 
 # Verify all services are stopped
 docker ps
@@ -840,10 +840,27 @@ Video Includes:
 
 ### Common Issues
 
-#### Issue 1: [Common problem]
+### Troubleshooting Tests
+### Issue: Tests fail with "database locked"
 
-**Symptoms**: discord not fetching messages (To much request to discord API)
-**Solution**: Change fetching time in frontend jsx code and/or restart the service : docker compose down, docker compose up
+**Solution**: Use separate in-memory databases for each test
+
+db, _ := gorm.Open(sqlite.Open("file::memory:?cache=shared"), &gorm.Config{})
+
+### Issue: JWT tests fail
+
+**Solution**: Ensure JWT_SECRET is set in test environment
+
+os.Setenv("JWT_SECRET", "test-secret")
+
+### Issue: OAuth tests fail
+
+**Solution**: Mock OAuth providers or set dummy credentials
+
+os.Setenv("GOOGLE_CLIENT_ID", "dummy")
+os.Setenv("GOOGLE_CLIENT_SECRET", "dummy")
+
+
 
 #### Issue 2: [Another common problem]
 
@@ -870,12 +887,12 @@ Video Includes:
 | ------------------------------------------------------------------- | ----------- |----------------| ---------- | ---------- | ----------- |
 | [Project Setup & Repository]                                         | Oluwatobi/Romain | Complete     | [1 hours]  | Easy    | 3 folders : Projet / Design / Meetings |
 | [Design Document](https://github.com/dat515-2025/Group-20/tree/main/6design)         | Oluwatobi/Romain | Complete     | [9 hours]  | Medium     | We simplified our initial architecture diagram |
-| [Backend API Development](https://github.com/dat515-2025/Group-20/tree/main/7project/services) | Oluwatobi/Romain| In Progress | [41 hours]  | Hard       | [Any notes] |
+| [Backend API Development](https://github.com/dat515-2025/Group-20/tree/main/7project/services) | Oluwatobi/Romain| Complete | [41 hours]  | Hard       | [Any notes] |
 | [Database Setup & Models](https://github.com/dat515-2025/Group-20/tree/main/7project/services) | Oluwatobi/Romain     | Complete | [X hours]  | Medium     | [Any notes] |
 | [Frontend Development](https://github.com/dat515-2025/Group-20/tree/main/7project/frontend)    | Romain/Oluwatobi| Complete | [44 hours]  | Medium     | [Any notes] |
-| [Docker Configuration](https://github.com/dat515-2025/Group-20/blob/main/.github/workflows/deploy.yml)    | Oluwatobi      | In Progress | [X hours]  | Easy       | [Any notes] |
+| [Docker Configuration](https://github.com/dat515-2025/Group-20/blob/main/.github/workflows/deploy.yml)    | Oluwatobi      | Complete | [X hours]  | Easy       | [Any notes] |
 | [Cloud Deployment](https://github.com/dat515-2025/Group-20/blob/main/7project/GCP_VM_DEPLOYMENT.md)        | Oluwatobi      | Complete | [15 hours]  | Hard       | [Any notes] |
-| [Testing Implementation](https://github.com/dat515-2025/Group-20/tree/main/7project/tests)  | Oluwatobi      | In Progress | [7 hours]  | Medium     | [Any notes] |
+| [Testing Implementation](https://github.com/dat515-2025/Group-20/tree/main/7project/tests)  | Oluwatobi      | Complete | [7 hours]  | Medium     | [Any notes] |
 | [Documentation](https://github.com/dat515-2025/Group-20/blob/main/7project/report.md)           | Romain      | In Progress | [5 hours]  | Easy       | [Any notes] |
 | [Presentation Video](""https://www.youtube.com/watch?v=eKJMjmPt1TA"")      | Romain      | In progress  | [18 hours]  | Medium     | Video editing, recording of the projet demonstration |
 

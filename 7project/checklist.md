@@ -12,13 +12,13 @@ This means that you must get at least 2 points for each item in this category.
 | **Core Deliverables (Required)** |                                         |                |            |            |
 | Codebase & Organization          | Well-organized project structure        | 5              | 3          |            |
 |                                  | Clean, readable code                    | 5              | 3          |            |
-|                                  | Use planning tool (e.g., GitHub issues) | 5              | 2.5        | we used it for the last 2 weeks  |
-|                                  | Proper version control usage            | 5              | 4          |            |
+|                                  | Use planning tool (e.g., GitHub issues) | 5              | 2.5        | we used it for the last 2 weeks (18 closed, 5 open) |
+|                                  | Proper version control usage            | 5              | 4          |  Commit history and many branches          |
 |                                  | Complete source code                    | 5              | 4          |            |
 | Documentation                    | Comprehensive reproducibility report    | 10             | 7          |            |
 |                                  | Updated design document                 | 5              | 1       |   Still need to update it          |
 |                                  | Clear build/deployment instructions     | 5              | 3.5         |            |
-|                                  | Troubleshooting guide                   | 5              | 0          |            |
+|                                  | Troubleshooting guide                   | 5              | 2         |    3 commons issues with an solution        |
 |                                  | Completed self-assessment table         | 5              | 3          |            |
 |                                  | Hour sheets for all members             | 5              | 3         |    need an update from oliwatobi        |
 | Presentation Video               | Project demonstration                   | 5              |  5         |     Everything is shown       |
@@ -41,11 +41,11 @@ This means that you must get at least 2 points for each item in this category.
 | **DevOps & Deployment**          |                                         |                |            |            |
 | Containerization                 | Basic Dockerfile                        | 5              | 5          |            |
 |                                  | Optimized Dockerfile                    | 5              | 3          |            |
-|                                  | Docker Compose                          | 5              | 3          |            |
-|                                  | Persistent storage                      | 5              | 4      |            |
+|                                  | Docker Compose                          | 5              | 4          |            |
+|                                  | Persistent storage                      | 5              | 4          |            |
 | Deployment & Scaling             | Manual deployment                       | 5              |  4          |            |
 |                                  | Automated deployment                    | 5              | 3          |            |
-|                                  | Multiple replicas                       | 5              |            |            |
+|                                  | Multiple replicas                       | 5              |   4         |            |
 |                                  | Kubernetes deployment                   | 10             |   8         |            |
 | **Quality Assurance**            |                                         |                |            |            |
 | Testing                          | Unit tests                              | 5              | 2          |            |
@@ -55,16 +55,16 @@ This means that you must get at least 2 points for each item in this category.
 | Monitoring & Operations          | Health checks                           | 5              | 1          |            |
 |                                  | Logging                                 | 5              | 1          |            |
 |                                  | Metrics/Monitoring                      | 5              |            |            |
-| Security                         | HTTPS/TLS                               | 5              | 2.5        |            |
-|                                  | Authentication                          | 5              | 2.5        |            |
-|                                  | Authorization                           | 5              | 2          |            |
+| Security                         | HTTPS/TLS                               | 5              | 4        |            |
+|                                  | Authentication                          | 5              | 4       |            |
+|                                  | Authorization                           | 5              | 4          |            |
 | **Innovation & Excellence**      |                                         |                |            |            |
 | Advanced Features and            | AI/ML Integration                       | 10             |            |            |
 | Technical Excellence             | Real-time features                      | 10             | 5          |            |
-|                                  | Creative problem solving                | 10             |            |            |
+|                                  | Creative problem solving                | 10             | 5           |  Discord integration to add better community experiences          |
 |                                  | Performance optimization                | 5              |            |            |
 |                                  | Exceptional user experience             | 5              |            |            |
-| **Total**                        |                                         | **255**        | **168**  |            |
+| **Total**                        |                                         | **255**        | ****  |            |
 
 ## Grading Scale
 

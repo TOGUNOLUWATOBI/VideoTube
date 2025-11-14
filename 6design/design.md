@@ -38,7 +38,7 @@
  **-user profile** 
  **-watch Videos** 
  **-possibility to comment videos** 
- **-report videos**
+
  
  
  ## 2. Architecture
@@ -93,111 +93,236 @@ flowchart LR
  
  
  
- User: id, username, email, passwords_hash, avatar_url, created_at
- Video: id, user_id, title, description, status{queued, processing, ready, failed}
- TranscodeJob: id, video_id, status, logs, created_at, updated_at
- Comment: id, video_id, user_id, text, created_at
- Like: id, video_id, user_id, created_at
- Report: id, video_id, user_id, reason, description, status, created_at, resolved_at
- 
- 
- **Entity Descriptions:** 
- - **Users**: Platform users with authentication credentials and profile information
- - **Videos**: User uploaded videos with metadata, status tracking, and engagement metrics 
- - **Transcode Jobs**: Tracks video processing status and stores URLs for different quality versions 
- - **Comments**: Hierarchical comment system supporting replies (parent_id references comments) 
- - **Likes**: Many-to-many relationship between users and videos for engagement tracking 
- - **Reports**: Content moderation system for flagging inappropriate videos 
- 
- 
- **Key relationships:** 
- - One User → Many Videos (uploads) 
- - One User → Many Comments (writes) 
- - One Video → Many Comments (receives) 
- - One Video → One Transcode Job (has) 
- - One Comment → Many Comments (nested replies via parent_id) 
- - Users ↔ Videos (Many-to-Many through Likes table)
-```mermaid 
-erDiagram
-    USERS ||--o{ VIDEOS : uploads
-    USERS ||--o{ COMMENTS : writes
-    USERS ||--o{ LIKES : creates
-    USERS ||--o{ REPORTS : submits
-    VIDEOS ||--o{ COMMENTS : has
-    VIDEOS ||--o{ LIKES : receives
-    VIDEOS ||--o{ REPORTS : receives
-    VIDEOS ||--|| TRANSCODE_JOBS : has
-    COMMENTS ||--o{ COMMENTS : replies_to
+ # Data model
 
 
-    USERS {
-        uuid id PK
-        string username UK
-        string email UK
-        string password_hash
-        string avatar_url
-        timestamp created_at
-        timestamp updated_at
-    }
+## Core entities and relationships (brief description)
 
+### Entities
 
-    VIDEOS {
-        uuid id PK
-        uuid user_id FK
-        string title
-        text description
-        enum status
-        integer duration_seconds
-        bigint views
-        string thumbnail_url
-        timestamp created_at
-        timestamp updated_at
-    }
+* **User** — Represents an authenticated user. Primary key: `id` (UUID). Holds identity data (username, email), authentication fields (password hash), social provider info, and verification/reset tokens.
 
+* **Video** — Represents an uploaded video file and its metadata. Primary key: `id` (UUID). Each video belongs to exactly one user (`user_id`). Videos maintain lifecycle status (`queued`, `processing`, `ready`, `failed`) and metadata (filename, size, duration, format, resolution, thumbnail URL). Field names and types  (e.g. `Filename`, `OriginalURL`, `Status`, `IsPublic`, `FileSize`, etc.).
 
-    TRANSCODE_JOBS {
-        uuid id PK
-        uuid video_id FK
-        enum status
-        text error_message
-        jsonb output_urls
-        timestamp created_at
-        timestamp updated_at
-        timestamp completed_at
-    }
+* **TranscodeJob** — Represents a transcoding job associated 1:1 with a Video. Primary key: `id` (UUID). Fields and names (`VideoID`, `GoogleJobID`, `GoogleJobName`, `Status`, `Progress`, `ErrorMsg`, `URLs` which holds a `TranscodedURLs` JSON, timestamps like `StartedAt` and `FinishedAt`).
 
+* **TranscodedURLs** *(value object stored as JSON)* — Holds URLs for multiple quality variants : `HD1080`, `HD720`, `SD480`, `SD360`, and `Thumbnail`.
 
-    COMMENTS {
-        uuid id PK
-        uuid video_id FK
-        uuid user_id FK
-        uuid parent_id FK
-        text content
-        integer likes_count
-        timestamp created_at
-        timestamp updated_at
-    }
+* **VideoChannel** —  a lightweight mapping that uses `VideoTitle` as the primary key and `ChannelID` as the other column. The struct is:
 
-
-    LIKES {
-        uuid id PK
-        uuid video_id FK
-        uuid user_id FK
-        timestamp created_at
-    }
-
-
-    REPORTS {
-        uuid id PK
-        uuid video_id FK
-        uuid user_id FK
-        enum reason
-        text description
-        enum status
-        timestamp created_at
-        timestamp resolved_at
-    }
+```go
+type VideoChannel struct {
+  VideoTitle string `gorm:"primaryKey"`
+  ChannelID  string
+}
 ```
+
+This document represents that exact shape and naming: `video_title` is the primary key for the `video_channels` table (lowercased as in SQL examples below) and is the column used to map to videos by title.
+
+### Relationships
+
+* **User 1 — N Video**: A user can upload multiple videos. `videos.user_id` → `users.id`.
+* **Video 1 — 0..1 TranscodeJob**: Each video can have at most one TranscodeJob; modeled as 1:1 using `transcode_jobs.video_id` unique FK to `videos.id` (names match your implementation).
+* **Video — VideoChannel**: Videos are associated to channels using the video title. `video_channels.video_title` maps to `videos.title`. The `video_channels` table uses `video_title` as its primary key per your implementation.
+
+Service boundary note: each bounded context/service has its own DB. This document still uses the exact column names and types from your code; you can decide whether to enforce DB-level foreign keys across services or keep them as application-level UUID/title references.
+
+---
+
+## Example records (concise JSON snippets)
+
+### User (example)
+
+```json
+{
+  "id": "d5b8c2f4-3a9f-4b2c-9a25-0a6e1f8bf1e7",
+  "username": "alice",
+  "email": "alice@example.com",
+  "avatar_url": "https://cdn.example.com/avatars/alice.png",
+  "provider": "local",
+  "email_verified": true,
+  "created_at": "2025-11-01T10:12:33Z"
+}
+```
+
+### Video (example)
+
+```json
+{
+  "id": "7f9d3b1e-2f7b-4a46-9f0e-8c3f2a1b9b77",
+  "user_id": "d5b8c2f4-3a9f-4b2c-9a25-0a6e1f8bf1e7",
+  "title": "Holiday Trip",
+  "description": "Short clip from the mountain trip",
+  "filename": "holiday_trip.mov",
+  "original_url": "https://storage.example.com/uploads/holiday_trip.mov",
+  "status": "processing",
+  "is_public": false,
+  "file_size": 124512000,
+  "duration": 82,
+  "format": "mov",
+  "resolution": "1920x1080",
+  "thumbnail_url": "https://cdn.example.com/thumbs/7f9d3b1e.jpg",
+  "created_at": "2025-11-10T08:00:00Z"
+}
+```
+
+### TranscodeJob (example)
+
+```json
+{
+  "id": "b3a8e6f2-6c1a-46b8-ae3d-2d1f4a9c6e21",
+  "video_id": "7f9d3b1e-2f7b-4a46-9f0e-8c3f2a1b9b77",
+  "google_job_id": "projects/123/locations/us-central1/jobs/abcd1234",
+  "status": "running",
+  "progress": 45,
+  "urls": {
+    "hd_1080": "https://cdn.example.com/videos/7f9d3b1e/1080p.mp4",
+    "hd_720": "https://cdn.example.com/videos/7f9d3b1e/720p.mp4",
+    "thumbnail": "https://cdn.example.com/videos/7f9d3b1e/thumb.jpg"
+  },
+  "started_at": "2025-11-10T08:02:00Z"
+}
+```
+
+### TranscodedURLs (stored as JSON in the TranscodeJob record)
+
+```json
+{
+  "hd_1080": "https://cdn.example.com/videos/7f9d3b1e/1080p.mp4",
+  "hd_720": "https://cdn.example.com/videos/7f9d3b1e/720p.mp4",
+  "sd_480": "https://cdn.example.com/videos/7f9d3b1e/480p.mp4",
+  "sd_360": "https://cdn.example.com/videos/7f9d3b1e/360p.mp4",
+  "thumbnail": "https://cdn.example.com/videos/7f9d3b1e/thumb.jpg"
+}
+```
+
+### VideoChannel (example) 
+
+```json
+{
+  "video_title": "Holiday Trip",
+  "channel_id": "travel-vlogs"
+}
+```
+
+---
+
+## Concise SQL schema (PostgreSQL-style examples)
+
+> Names and column types follow your GORM struct field names converted to snake_case for SQL.
+
+```sql
+CREATE TABLE users (
+  id UUID PRIMARY KEY,
+  username VARCHAR(255) UNIQUE NOT NULL,
+  email VARCHAR(255) UNIQUE NOT NULL,
+  password_hash VARCHAR(255),
+  avatar_url VARCHAR(255),
+  provider VARCHAR(50),
+  provider_id VARCHAR(255),
+  email_verified BOOLEAN DEFAULT false,
+  email_verify_token VARCHAR(255),
+  password_reset_token VARCHAR(255),
+  password_reset_expiry TIMESTAMP,
+  created_at TIMESTAMP NOT NULL DEFAULT now(),
+  updated_at TIMESTAMP NOT NULL DEFAULT now()
+);
+
+CREATE TABLE videos (
+  id UUID PRIMARY KEY,
+  user_id UUID NOT NULL,
+  title VARCHAR(255) NOT NULL,
+  description TEXT,
+  filename VARCHAR(255) NOT NULL,
+  original_url VARCHAR(500),
+  status VARCHAR(50) NOT NULL DEFAULT 'queued',
+  is_public BOOLEAN NOT NULL,
+  thumbnail_url VARCHAR(500),
+  file_size BIGINT NOT NULL,
+  duration BIGINT,
+  format VARCHAR(50),
+  resolution VARCHAR(50),
+  created_at TIMESTAMP NOT NULL DEFAULT now(),
+  updated_at TIMESTAMP NOT NULL DEFAULT now(),
+  CONSTRAINT fk_videos_user FOREIGN KEY (user_id) REFERENCES users(id)
+);
+
+CREATE TABLE transcode_jobs (
+  id UUID PRIMARY KEY,
+  video_id UUID UNIQUE NOT NULL,
+  google_job_id VARCHAR(255) UNIQUE,
+  status VARCHAR(50) NOT NULL DEFAULT 'pending',
+  progress INTEGER DEFAULT 0,
+  error_msg TEXT,
+  urls JSONB,
+  google_job_name VARCHAR(500),
+  location VARCHAR(100),
+  created_at TIMESTAMP NOT NULL DEFAULT now(),
+  updated_at TIMESTAMP NOT NULL DEFAULT now(),
+  started_at TIMESTAMP,
+  finished_at TIMESTAMP,
+  CONSTRAINT fk_transcode_video FOREIGN KEY (video_id) REFERENCES videos(id)
+);
+
+CREATE TABLE video_channels (
+  video_title VARCHAR(255) PRIMARY KEY,
+  channel_id VARCHAR(255) NOT NULL
+);
+```
+
+---
+
+## ER diagram 
+
+```mermaid
+erDiagram
+  USERS {
+    UUID id PK
+    varchar username
+    varchar email
+  }
+
+  VIDEOS {
+    UUID id PK
+    UUID user_id FK
+    varchar title
+    varchar filename
+    varchar status
+  }
+
+  TRANSCODE_JOBS {
+    UUID id PK
+    UUID video_id FK UNIQUE
+    varchar google_job_id
+    varchar status
+    jsonb urls
+  }
+
+  VIDEO_CHANNELS {
+    varchar video_title PK
+    varchar channel_id
+  }
+
+  USERS ||--o{ VIDEOS : "uploads"
+  VIDEOS ||--|| TRANSCODE_JOBS : "has"
+  VIDEOS ||--o{ VIDEO_CHANNELS : "mapped-to-by-title"
+```
+
+---
+
+## Notes
+
+* The document mirrors your code exactly: field names, struct names, and the `VideoChannel` primary key being `VideoTitle` are preserved faithfully.
+* I have not applied or included any alternative naming or recommendations in this document per your instruction.
+
+If you want, I can now:
+
+* export the Mermaid diagram as PNG/SVG (exact rendering), or
+* generate DDL for a specific RDBMS variant using these exact names,
+* or add a compact CSV or JSON file with the example records.
+
+Tell me which of those (if any) you want next.
+
 ### 2.3 APIs (REST/gRPC/GraphQL)
  
  

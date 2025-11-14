@@ -57,19 +57,23 @@ func SetupRouter(db *gorm.DB, jwtSecret string) *gin.Engine {
 		"https://storage.cloud.google.com",
 		"https://videotube-frontend-prod.storage.googleapis.com",
 		"http://videotube-frontend-prod.storage.googleapis.com",
+		"https://34.117.37.142.nip.io",
+		"http://34.117.37.142.nip.io",
+		"https://accounts.google.com",
+		"https://login.microsoftonline.com",
 	}
 	corsConfig.AllowCredentials = true
 	corsConfig.AllowHeaders = []string{"Origin", "Content-Length", "Content-Type", "Authorization"}
+	corsConfig.AllowMethods = []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"}
 	r.Use(cors.New(corsConfig))
 
 	// Security middleware
 	secureConfig := secure.DefaultConfig()
-	secureConfig.FrameDeny = true
+	secureConfig.FrameDeny = false // Allow OAuth redirects
 	secureConfig.ContentTypeNosniff = true
 	secureConfig.BrowserXssFilter = true
-	// In the "Security middleware" section
-	secureConfig.ContentSecurityPolicy = "default-src 'self'; img-src 'self' data:;"
-	secureConfig.SSLRedirect = false // Allow HTTP in development
+	secureConfig.ContentSecurityPolicy = "" // Disable CSP for OAuth compatibility
+	secureConfig.SSLRedirect = false        // Allow HTTP in development
 	r.Use(secure.New(secureConfig))
 
 	// Initialize dependencies

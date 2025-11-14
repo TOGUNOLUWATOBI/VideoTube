@@ -1,0 +1,91 @@
+---
+# Simple standard Kubernetes Ingress for VideoTube
+# Uses NGINX Ingress Controller (the most common ingress controller)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: videotube-ingress
+  namespace: videotube
+  annotations:
+    # Don't force SSL redirect since GCP Load Balancer handles SSL
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+    # Increase proxy timeouts for large video uploads
+    nginx.ingress.kubernetes.io/proxy-body-size: "500m"
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+    # Enable upstream vhost for ExternalName services
+    nginx.ingress.kubernetes.io/upstream-vhost: "$service_name.$namespace.svc.cluster.local"
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - 34.117.37.142.nip.io
+    secretName: videotube-tls
+  rules:
+  - host: 34.117.37.142.nip.io
+    http:
+      paths:
+      # Auth service routes
+      - path: /api/v1/auth
+        pathType: Prefix
+        backend:
+          service:
+            name: auth-service
+            port:
+              number: 8081
+      # Upload service routes
+      - path: /api/v1/upload
+        pathType: Prefix
+        backend:
+          service:
+            name: upload-service
+            port:
+              number: 8082
+      # Comment service routes
+      - path: /api/v1/comment
+        pathType: Prefix
+        backend:
+          service:
+            name: comment-service
+            port:
+              number: 18080
+      # Swagger documentation
+      - path: /swagger/auth
+        pathType: Prefix
+        backend:
+          service:
+            name: auth-service
+            port:
+              number: 8081
+      - path: /swagger/upload
+        pathType: Prefix
+        backend:
+          service:
+            name: upload-service
+            port:
+              number: 8082
+      # Grafana monitoring dashboard
+      - path: /grafana
+        pathType: Prefix
+        backend:
+          service:
+            name: grafana
+            port:
+              number: 3000
+      # Prometheus metrics
+      - path: /prometheus
+        pathType: Prefix
+        backend:
+          service:
+            name: prometheus
+            port:
+              number: 9090
+      # Frontend (catch-all, must be last)
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: frontend
+            port:
+              number: 80

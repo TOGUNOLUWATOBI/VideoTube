@@ -193,8 +193,6 @@ cd 7project/frontend
 # Install all required npm packages
 npm install
 
-# Go back to the project root for the next steps
-cd ../..
 ```
 
 ### 3. Build Each Service
@@ -204,10 +202,6 @@ We'll build each service one at a time. Let's start with the frontend and then m
 #### Building the Frontend
 
 ```bash
-# We're currently in: VideoTube/Group-20/
-# Navigate to the frontend directory
-cd 7project/frontend
-
 # Build the React application
 npm run build
 # This creates optimized production files in the `dist/` directory

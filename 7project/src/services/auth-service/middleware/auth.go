@@ -3,7 +3,8 @@ package middleware
 import (
 	"auth/auth"
 	"github.com/gin-gonic/gin"
-	"
+	"net/http"
+	"strings"
 )
 
 // AuthMiddleware validates JWT tokens

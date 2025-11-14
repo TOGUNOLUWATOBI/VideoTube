@@ -1,29 +1,29 @@
 package models
 
 import (
-	"time"
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
+	
 )
 
 // TestUser model for SQLite tests (without PostgreSQL-specific features)
 type TestUser struct {
-	ID                string     `gorm:"type:text;primary_key" json:"id"`
-	Username          string     `gorm:"type:varchar(255);uniqueIndex;not null" json:"username"`
-	Email             string     `gorm:"type:varchar(255);uniqueIndex;not null" json:"email"`
-	PasswordHash      string     `gorm:"type:varchar(255)" json:"-"`
-	AvatarURL         string     `gorm:"type:varchar(255)" json:"avatar_url"`
-	Provider          string     `gorm:"type:varchar(50)" json:"provider"`
-	ProviderID        string     `gorm:"type:varchar(255)" json:"provider_id"`
-	EmailVerified     bool       `gorm:"default:false" json:"email_verified"`
-	EmailVerifyToken  string     `gorm:"type:varchar(255)" json:"-"`
-	PasswordResetToken string    `gorm:"type:varchar(255)" json:"-"`
+	ID                  string     `gorm:"type:text;primary_key" json:"id"`
+	Username            string     `gorm:"type:varchar(255);uniqueIndex;not null" json:"username"`
+	Email               string     `gorm:"type:varchar(255);uniqueIndex;not null" json:"email"`
+	PasswordHash        string     `gorm:"type:varchar(255)" json:"-"`
+	AvatarURL           string     `gorm:"type:varchar(255)" json:"avatar_url"`
+	Provider            string     `gorm:"type:varchar(50)" json:"provider"`
+	ProviderID          string     `gorm:"type:varchar(255)" json:"provider_id"`
+	EmailVerified       bool       `gorm:"default:false" json:"email_verified"`
+	EmailVerifyToken    string     `gorm:"type:varchar(255)" json:"-"`
+	PasswordResetToken  string     `gorm:"type:varchar(255)" json:"-"`
 	PasswordResetExpiry *time.Time `gorm:"type:datetime" json:"-"`
-	RefreshToken      string     `gorm:"type:varchar(500)" json:"-"`
-	RefreshTokenExpiry *time.Time `gorm:"type:datetime" json:"-"`
-	CreatedAt         time.Time  `json:"created_at"`
-	UpdatedAt         time.Time  `json:"updated_at"`
+	RefreshToken        string     `gorm:"type:varchar(500)" json:"-"`
+	RefreshTokenExpiry  *time.Time `gorm:"type:datetime" json:"-"`
+	CreatedAt           time.Time  `json:"created_at"`
+	UpdatedAt           time.Time  `json:"updated_at"`
 }
 
 func (u *TestUser) BeforeCreate(tx *gorm.DB) error {

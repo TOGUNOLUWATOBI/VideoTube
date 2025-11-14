@@ -3,7 +3,7 @@
 
 This guide explains **only** how to create a Discord bot, generate the required tokens and IDs, create the server/channels, and fill your `.env` file.  
 
-⚠️ **Never share your bot token publicly. If a token has been exposed, reset it immediately in the Discord Developer Portal.**
+ **Never share your bot token publicly. If a token has been exposed, reset it immediately in the Discord Developer Portal.**
 
 ---
 
@@ -54,7 +54,7 @@ This will give you values like:
    - Click **Reset Token** if you need to regenerate it  
    - Store it safely — you will need it in your `.env`
 
-⚠️ **Do NOT hardcode or commit the token into Git.**
+ **Do NOT hardcode or commit the token into Git.**
 
 ---
 

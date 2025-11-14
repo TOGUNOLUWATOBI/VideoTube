@@ -73,11 +73,11 @@ open coverage.html
 - `tests/unit/token_test.go` - JWT token tests
 - `tests/unit/auth_features_test.go` - Email/password reset
 - `tests/unit/user_test.go` - User model tests
-- `tests/unit/repository_test.go` - Database operations ✨ NEW
+- `tests/unit/repository_test.go` - Database operations  NEW
 - `tests/api/health_test.go` - Health endpoint
 - `tests/api/login_test.go` - Login endpoint
 - `tests/api/oauth_test.go` - OAuth endpoints
-- `tests/api/signup_test.go` - Signup validation ✨ NEW
+- `tests/api/signup_test.go` - Signup validation  NEW
 - `tests/integration/auth_integration_test.go` - Full auth flow
 - `tests/integration/oauth_integration_test.go` - OAuth flow
 - `tests/integration/health_integration_test.go` - Health with DB
@@ -86,15 +86,15 @@ open coverage.html
 - `tests/unit/config_test.go` - Configuration tests
 - `tests/unit/upload_service_test.go` - Upload logic with mocks
 - `tests/unit/models_test.go` - Model validation
-- `tests/unit/validation_test.go` - Model validation ✨ NEW
+- `tests/unit/validation_test.go` - Model validation  NEW
 - `tests/integration/repository_test.go` - Database operations
 - `tests/api/upload_test.go` - Upload endpoints
 
 **E2E Tests (1 file):**
-- `tests/e2e_test.go` - Cross-service workflows ✨ NEW
+- `tests/e2e_test.go` - Cross-service workflows  NEW
 
 **Performance Tests (1 file):**
-- `tests/performance/load-test.js` - k6 load tests ✨ NEW
+- `tests/performance/load-test.js` - k6 load tests  NEW
 
 **Total: 19+ test files with 50+ test cases**
 
@@ -151,8 +151,8 @@ open coverage.html
 - Upload Service: ~40%
 
 **After:**
-- Auth Service: ~70%+ 🎉
-- Upload Service: ~65%+ 🎉
+- Auth Service: ~70%+ 
+- Upload Service: ~65%+ 
 
 ## Quick Tips
 

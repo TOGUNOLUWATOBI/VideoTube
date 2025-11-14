@@ -8,40 +8,40 @@ The service follows a clean architecture pattern with clear separation of concer
 
 ```
 auth-service/
-├── api/                    # API routing configuration
-│   └── router.go          # Route definitions and middleware setup
-├── auth/                  # JWT token utilities
-│   └── token.go           # Token generation and validation
-├── config/                # Configuration management
-│   └── config.go          # Environment and GCP Secret Manager integration
-├── controllers/           # HTTP request handlers
-│   ├── auth_controller.go     # Authentication endpoints
-│   ├── oauth_controller.go    # OAuth 2.0 endpoints
-│   └── responses.go           # Standardized API responses
-├── database/              # Database connection and migrations
-│   └── database.go        # GORM initialization and auto-migration
-├── middleware/            # HTTP middleware
-│   ├── auth.go           # JWT authentication middleware
-│   └── prometheus.go     # Metrics collection middleware
-├── models/               # Data models
-│   ├── user.go          # User model with password hashing
-│   └── test_user.go     # Test utilities
-├── repositories/         # Data access layer
-│   └── user_repository.go  # User CRUD operations
-├── services/            # Business logic layer
-│   ├── auth_service.go     # Authentication business logic
-│   ├── oauth_service.go    # OAuth integration logic
-│   └── email.go            # Email service (SendGrid/SMTP)
-├── secrets/             # GCP Secret Manager client
-├── tests/               # Test suites
-│   ├── unit/           # Unit tests
-│   ├── integration/    # Integration tests
-│   └── api/            # API tests
-├── docs/                # Swagger/OpenAPI documentation (auto-generated)
-├── main.go              # Application entry point
-├── Dockerfile           # Multi-stage Docker build
-├── docker-compose.yml   # Local development setup
-└── start-with-gcp.sh    # GCP deployment bootstrap script
+ api/                    # API routing configuration
+    router.go          # Route definitions and middleware setup
+ auth/                  # JWT token utilities
+    token.go           # Token generation and validation
+ config/                # Configuration management
+    config.go          # Environment and GCP Secret Manager integration
+ controllers/           # HTTP request handlers
+    auth_controller.go     # Authentication endpoints
+    oauth_controller.go    # OAuth 2.0 endpoints
+    responses.go           # Standardized API responses
+ database/              # Database connection and migrations
+    database.go        # GORM initialization and auto-migration
+ middleware/            # HTTP middleware
+    auth.go           # JWT authentication middleware
+    prometheus.go     # Metrics collection middleware
+ models/               # Data models
+    user.go          # User model with password hashing
+    test_user.go     # Test utilities
+ repositories/         # Data access layer
+    user_repository.go  # User CRUD operations
+ services/            # Business logic layer
+    auth_service.go     # Authentication business logic
+    oauth_service.go    # OAuth integration logic
+    email.go            # Email service (SendGrid/SMTP)
+ secrets/             # GCP Secret Manager client
+ tests/               # Test suites
+    unit/           # Unit tests
+    integration/    # Integration tests
+    api/            # API tests
+ docs/                # Swagger/OpenAPI documentation (auto-generated)
+ main.go              # Application entry point
+ Dockerfile           # Multi-stage Docker build
+ docker-compose.yml   # Local development setup
+ start-with-gcp.sh    # GCP deployment bootstrap script
 ```
 
 ## Features

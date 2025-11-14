@@ -10,6 +10,10 @@
 - 289191, Romain Auchet, RomainAuchet
 - 292832, Oluwatobi Togun, TOGUNOLUWATOBI
 
+**Link to the project deployed in the cloud**
+https://34.117.37.142.nip.io/topics
+
+
 **Brief Description**:
 
 Our objective is to get a cloud based video streaming platform that allows users to upload, process, and stream videos seamlessly from anywhere. It automatically handles video transcoding, storage, and delivery through a CDN ensuring fast and reliable playback. The platform also enables community interaction through a comments service creating an engaging viewing experience. 

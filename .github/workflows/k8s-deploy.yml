@@ -39,7 +39,7 @@ jobs:
           echo "version_tag=v$VERSION" >> $GITHUB_OUTPUT
           echo "short_sha=$SHORT_SHA" >> $GITHUB_OUTPUT
           
-          echo "✅ Version: $VERSION"
+          echo " Version: $VERSION"
 
   build-and-push:
     name: Build and Push Docker Images
@@ -100,7 +100,7 @@ jobs:
           cache-to: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/${{ matrix.service.image }}:buildcache,mode=max
 
       - name: Image digest
-        run: echo "✅ Built and pushed ${{ matrix.service.image }}"
+        run: echo " Built and pushed ${{ matrix.service.image }}"
 
   deploy-to-kubernetes:
     name: Deploy to Kubernetes Cluster
@@ -219,16 +219,16 @@ jobs:
           echo ""
           
           if [ "$INGRESS_IP" != "pending" ] && [ -n "$INGRESS_IP" ]; then
-            echo "🌐 Application URL: https://$INGRESS_IP.nip.io"
-            echo "🔐 Auth Service: https://$INGRESS_IP.nip.io/api/v1/auth"
-            echo "📤 Upload Service: https://$INGRESS_IP.nip.io/api/v1/upload"
+            echo " Application URL: https://$INGRESS_IP.nip.io"
+            echo " Auth Service: https://$INGRESS_IP.nip.io/api/v1/auth"
+            echo " Upload Service: https://$INGRESS_IP.nip.io/api/v1/upload"
           else
-            echo "⏳ Ingress IP is still pending..."
+            echo " Ingress IP is still pending..."
           fi
 
       - name: Create deployment summary
         run: |
-          echo "## 🚀 Kubernetes Deployment Complete" >> $GITHUB_STEP_SUMMARY
+          echo "##  Kubernetes Deployment Complete" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "**Version:** ${{ needs.version.outputs.version }}" >> $GITHUB_STEP_SUMMARY
           echo "**Commit:** ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
@@ -237,15 +237,15 @@ jobs:
           
           # Add deployment info
           echo "### Deployed Services" >> $GITHUB_STEP_SUMMARY
-          echo "- ✅ Auth Service" >> $GITHUB_STEP_SUMMARY
-          echo "- ✅ Upload Service" >> $GITHUB_STEP_SUMMARY
-          echo "- ✅ Comment Service" >> $GITHUB_STEP_SUMMARY
-          echo "- ✅ Frontend" >> $GITHUB_STEP_SUMMARY
+          echo "-  Auth Service" >> $GITHUB_STEP_SUMMARY
+          echo "-  Upload Service" >> $GITHUB_STEP_SUMMARY
+          echo "-  Comment Service" >> $GITHUB_STEP_SUMMARY
+          echo "-  Frontend" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           
           INGRESS_IP=$(kubectl get ingress videotube-ingress -n ${{ env.K8S_NAMESPACE }} -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || echo "")
           if [ -n "$INGRESS_IP" ]; then
-            echo "### 🌐 Access URLs" >> $GITHUB_STEP_SUMMARY
+            echo "###  Access URLs" >> $GITHUB_STEP_SUMMARY
             echo "- Application: https://$INGRESS_IP.nip.io" >> $GITHUB_STEP_SUMMARY
             echo "- Auth API: https://$INGRESS_IP.nip.io/api/v1/auth" >> $GITHUB_STEP_SUMMARY
             echo "- Upload API: https://$INGRESS_IP.nip.io/api/v1/upload" >> $GITHUB_STEP_SUMMARY
@@ -281,10 +281,10 @@ jobs:
           FAILED_PODS=$(kubectl get pods -n ${{ env.K8S_NAMESPACE }} --field-selector=status.phase!=Running,status.phase!=Succeeded -o name 2>/dev/null | wc -l)
           
           if [ $FAILED_PODS -gt 0 ]; then
-            echo "⚠️  Warning: Some pods are not in Running state"
+            echo "  Warning: Some pods are not in Running state"
             kubectl get pods -n ${{ env.K8S_NAMESPACE }} --field-selector=status.phase!=Running,status.phase!=Succeeded
           else
-            echo "✅ All pods are running successfully"
+            echo " All pods are running successfully"
           fi
 
       - name: Test service endpoints

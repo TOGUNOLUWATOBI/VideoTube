@@ -2,7 +2,7 @@
 
 This directory contains all Kubernetes deployment configurations and related resources for the VideoTube application.
 
-## 📁 Directory Contents
+##  Directory Contents
 
 ### Service Deployments
 - `auth-service-deployment.yaml` - Authentication service deployment and service
@@ -36,7 +36,7 @@ This directory contains all Kubernetes deployment configurations and related res
 - `k3s-videotube-sa-key.json` - Service account key for K3s
 - `github-actions-key.json` - GitHub Actions service account key
 
-## 🏗️ Setting Up the Kubernetes Cluster
+##  Setting Up the Kubernetes Cluster
 
 ### Automated Cluster Creation
 
@@ -67,14 +67,14 @@ cd 7project/deployment
 ./setup-k8s-cluster.sh
 
 # The script will:
-# ✅ Create VPC network and subnet
-# ✅ Configure firewall rules
-# ✅ Create 3 VM instances
-# ✅ Install Docker, kubeadm, kubelet on all nodes
-# ✅ Initialize the control plane
-# ✅ Join worker nodes to the cluster
-# ✅ Install Flannel CNI
-# ✅ Download kubeconfig to your local machine
+#  Create VPC network and subnet
+#  Configure firewall rules
+#  Create 3 VM instances
+#  Install Docker, kubeadm, kubelet on all nodes
+#  Initialize the control plane
+#  Join worker nodes to the cluster
+#  Install Flannel CNI
+#  Download kubeconfig to your local machine
 
 # This takes approximately 10-15 minutes
 ```
@@ -133,7 +133,7 @@ When you no longer need the cluster:
 # - Local kubeconfig files
 ```
 
-## 🔐 Setting Up GitHub Secrets
+##  Setting Up GitHub Secrets
 
 ### Automated Secrets Configuration
 
@@ -174,12 +174,12 @@ cd 7project/deployment
 ./setup-secrets.sh
 
 # The script will:
-# ✅ Check prerequisites (gh, gcloud, kubectl, base64)
-# ✅ Verify GitHub repository access
-# ✅ Guide you through setting up each secret
-# ✅ Fetch existing GCP service accounts or create new ones
-# ✅ Configure kubeconfig from your cluster
-# ✅ Display summary of configured secrets
+#  Check prerequisites (gh, gcloud, kubectl, base64)
+#  Verify GitHub repository access
+#  Guide you through setting up each secret
+#  Fetch existing GCP service accounts or create new ones
+#  Configure kubeconfig from your cluster
+#  Display summary of configured secrets
 ```
 
 #### What the Script Does
@@ -236,7 +236,7 @@ gh secret list -R dat515-2025/Group-20
 Or check in GitHub UI:
 - Go to: `https://github.com/dat515-2025/Group-20/settings/secrets/actions`
 
-## 🚀 Deployment Instructions
+##  Deployment Instructions
 
 ### Prerequisites
 1. Kubernetes cluster running (created with script above or existing cluster)
@@ -298,7 +298,7 @@ Each deployment creates three tags:
 - `YYYYMMDD-HHMMSS-<sha>` - Full timestamp version
 - `<7-char-sha>` - Short commit SHA for quick reference
 
-## 🔍 Verify Deployment
+##  Verify Deployment
 
 ```bash
 # Check all resources
@@ -320,7 +320,7 @@ kubectl logs -f deployment/comment-service -n videotube
 kubectl logs -f deployment/frontend -n videotube
 ```
 
-## 🛠️ Troubleshooting
+##  Troubleshooting
 
 ### Pods not starting
 ```bash
@@ -349,7 +349,7 @@ kubectl describe ingress videotube-ingress -n videotube
 kubectl logs -n kube-system -l app.kubernetes.io/name=traefik
 ```
 
-## 🔄 Update Deployment
+##  Update Deployment
 
 ### Update single service
 ```bash
@@ -371,7 +371,7 @@ kubectl rollout undo deployment/auth-service -n videotube
 kubectl rollout undo deployment/auth-service --to-revision=2 -n videotube
 ```
 
-## 📊 Monitoring Access
+##  Monitoring Access
 
 After deploying the monitoring stack:
 
@@ -420,7 +420,7 @@ The dashboards include metrics for:
 - Database connection pools
 - Upload/download statistics
 
-## 🗑️ Cleanup
+##  Cleanup
 
 ```bash
 # Delete all resources
@@ -430,7 +430,7 @@ kubectl delete -f deployment/
 kubectl delete namespace videotube
 ```
 
-## 📝 Notes
+##  Notes
 
 - All deployments use the `videotube` namespace
 - Images are pulled from Docker Hub
@@ -438,7 +438,7 @@ kubectl delete namespace videotube
 - Health checks are configured on `/healthz` endpoints
 - Services use ClusterIP and are exposed via Ingress
 
-## 🔗 Related Documentation
+##  Related Documentation
 
 - [Main Project README](../README.md)
 - [Testing Guide](../TESTING.md)

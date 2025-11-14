@@ -107,7 +107,7 @@ gcloud iam service-accounts keys create upload-service-sa-key.json \
 mkdir -p ../secrets
 mv upload-service-sa-key.json ../secrets/
 
-echo "✅ Service account key saved to: ../secrets/upload-service-sa-key.json"
+echo " Service account key saved to: ../secrets/upload-service-sa-key.json"
 ```
 
 ### Step 8: Grant Transcoder Service Account Permissions
@@ -119,7 +119,7 @@ export TRANSCODER_SA="service-${PROJECT_NUMBER}@gcp-sa-transcoder.iam.gserviceac
 gsutil iam ch serviceAccount:${TRANSCODER_SA}:objectViewer gs://${BUCKET_NAME}
 gsutil iam ch serviceAccount:${TRANSCODER_SA}:objectCreator gs://${BUCKET_NAME}
 
-echo "✅ Transcoder service account configured: $TRANSCODER_SA"
+echo " Transcoder service account configured: $TRANSCODER_SA"
 ```
 
 ### Step 9: Configure Environment Variables
@@ -175,9 +175,9 @@ docker-compose up --build -d
 
 ## How It Works
 
-1. **Upload**: User uploads video → saved to GCS → transcoding job created
+1. **Upload**: User uploads video  saved to GCS  transcoding job created
 2. **Polling**: Background cron job checks job status every 30 seconds
-3. **Complete**: When job finishes → generates signed URLs → marks video "ready"
+3. **Complete**: When job finishes  generates signed URLs  marks video "ready"
 
 ## Getting Video URLs (Frontend)
 
@@ -268,7 +268,7 @@ curl "http://localhost:8082/api/v1/upload/video/VIDEO_ID/stream-urls" \
 
 **Permission errors:**
 - Run the `gsutil iam ch` commands above
-- Verify in GCP Console → Storage → Bucket → Permissions
+- Verify in GCP Console  Storage  Bucket  Permissions
 
 **Jobs stuck in pending:**
 - Check logs: `docker-compose logs upload-service`
@@ -280,20 +280,20 @@ curl "http://localhost:8082/api/v1/upload/video/VIDEO_ID/stream-urls" \
 - Don't use URLs from the database directly (they may be expired)
 
 ## Cost (Approximate)
-- 10-minute video × 4 qualities ≈ $1.05
+- 10-minute video × 4 qualities  $1.05
 - Storage: ~$0.02/GB/month
 - Transcoder: $0.015-$0.06 per output minute depending on quality
 
 ## Architecture Summary
 ```
-Upload → GCS → Create Transcoder Job
-                      ↓
+Upload  GCS  Create Transcoder Job
+                      
               Poller checks every 30s
-                      ↓
-              Job completes → Update DB
-                      ↓
+                      
+              Job completes  Update DB
+                      
           Frontend calls /stream-urls
-                      ↓
+                      
         Fresh signed URLs (24h validity)
 ```
 

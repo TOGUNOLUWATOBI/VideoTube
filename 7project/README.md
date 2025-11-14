@@ -185,7 +185,7 @@ Below are some specific ideas for projects that you can choose from.
 > You should evaluate the suggestions and adapt them to your preferred project idea.
 
 You are free to propose your own project idea, as long as it aligns with the project requirements and satisfies the [project evaluation checklist](checklist.md).
-When choosing your project, consider your experience, interests, and the level of complexity you’re comfortable with.
+When choosing your project, consider your experience, interests, and the level of complexity youre comfortable with.
 Each option offers a unique opportunity to explore cloud technologies and their deployment intricacies.
 
 Each project team will get a responsible member of the teaching staff assigned to them.

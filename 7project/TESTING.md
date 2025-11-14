@@ -452,14 +452,14 @@ go tool cover -html=coverage.out -o coverage.html
 - **Total:** 18+ test cases
 
 **Coverage Areas:**
-- ✅ Configuration loading
-- ✅ JWT token generation
-- ✅ Password hashing and verification
-- ✅ Email verification workflow
-- ✅ Password reset workflow
-- ✅ User signup and login
-- ✅ OAuth (Google, Microsoft) integration
-- ✅ Health check endpoints
+-  Configuration loading
+-  JWT token generation
+-  Password hashing and verification
+-  Email verification workflow
+-  Password reset workflow
+-  User signup and login
+-  OAuth (Google, Microsoft) integration
+-  Health check endpoints
 
 ---
 
@@ -470,13 +470,13 @@ go tool cover -html=coverage.out -o coverage.html
 - **Total:** 18+ test cases
 
 **Coverage Areas:**
-- ✅ Video creation and metadata
-- ✅ Video status management
-- ✅ Transcode job creation
-- ✅ Repository operations (CRUD)
-- ✅ Configuration loading
-- ✅ Model validation
-- ✅ Health check endpoints
+-  Video creation and metadata
+-  Video status management
+-  Transcode job creation
+-  Repository operations (CRUD)
+-  Configuration loading
+-  Model validation
+-  Health check endpoints
 
 ---
 

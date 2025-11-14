@@ -279,9 +279,9 @@ function htmlReport(data) {
 function textSummary(data, options) {
   // Simple text summary for console output
   return `
-╔══════════════════════════════════════════════════════╗
-║         Performance Test Summary                     ║
-╚══════════════════════════════════════════════════════╝
+
+         Performance Test Summary                     
+
 
 Total Requests: ${data.metrics.http_reqs.values.count}
 Success Rate: ${((1 - data.metrics.errors.values.rate) * 100).toFixed(2)}%

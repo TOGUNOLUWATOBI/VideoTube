@@ -64,7 +64,7 @@
 #          echo "version=$NEW_VERSION" >> $GITHUB_OUTPUT
 #          echo "version_tag=v$NEW_VERSION" >> $GITHUB_OUTPUT
 #
-#          echo "✅ Version: $NEW_VERSION"
+#          echo " Version: $NEW_VERSION"
 #
 #  build-and-push:
 #    name: Build and Push Docker Images
@@ -347,22 +347,22 @@
 #          EXTERNAL_IP: ${{ steps.vm-setup.outputs.external_ip }}
 #        run: |
 #          echo "Testing Auth Service health check..."
-#          curl -f http://$EXTERNAL_IP:8081/api/v1/auth/healthz || echo "⚠️ Auth service not responding yet"
+#          curl -f http://$EXTERNAL_IP:8081/api/v1/auth/healthz || echo " Auth service not responding yet"
 #
 #          echo "Testing Upload Service health check..."
-#          curl -f http://$EXTERNAL_IP:8082/api/v1/upload/healthz || echo "⚠️ Upload service not responding yet"
+#          curl -f http://$EXTERNAL_IP:8082/api/v1/upload/healthz || echo " Upload service not responding yet"
 #
 #          echo "Testing Frontend health check..."
-#          curl -f http://$EXTERNAL_IP/ || echo "⚠️ Frontend not responding yet"
+#          curl -f http://$EXTERNAL_IP/ || echo " Frontend not responding yet"
 #
 #      - name: Deployment Summary
 #        env:
 #          EXTERNAL_IP: ${{ steps.vm-setup.outputs.external_ip }}
 #          VERSION: ${{ needs.version.outputs.version }}
 #        run: |
-#          echo "## 🚀 Deployment Successful!" >> $GITHUB_STEP_SUMMARY
+#          echo "##  Deployment Successful!" >> $GITHUB_STEP_SUMMARY
 #          echo "" >> $GITHUB_STEP_SUMMARY
-#          echo "### 📦 Version Deployed: **$VERSION**" >> $GITHUB_STEP_SUMMARY
+#          echo "###  Version Deployed: **$VERSION**" >> $GITHUB_STEP_SUMMARY
 #          echo "" >> $GITHUB_STEP_SUMMARY
 #          echo "### Service URLs:" >> $GITHUB_STEP_SUMMARY
 #          echo "- **Frontend**: http://$EXTERNAL_IP.nip.io" >> $GITHUB_STEP_SUMMARY
@@ -371,10 +371,10 @@
 #          echo "- **Upload Service**: http://$EXTERNAL_IP.nip.io/api/v1/upload" >> $GITHUB_STEP_SUMMARY
 #          echo "- **Upload Service Swagger**: http://$EXTERNAL_IP:8082/swagger/index.html" >> $GITHUB_STEP_SUMMARY
 #          echo "" >> $GITHUB_STEP_SUMMARY
-#          echo "### 🎯 Main URL (via Caddy):" >> $GITHUB_STEP_SUMMARY
+#          echo "###  Main URL (via Caddy):" >> $GITHUB_STEP_SUMMARY
 #          echo "http://$EXTERNAL_IP.nip.io" >> $GITHUB_STEP_SUMMARY
 #          echo "" >> $GITHUB_STEP_SUMMARY
-#          echo "### 🏷️ Docker Images:" >> $GITHUB_STEP_SUMMARY
+#          echo "###  Docker Images:" >> $GITHUB_STEP_SUMMARY
 #          echo "- \`${{ secrets.DOCKER_USERNAME }}/videotube-auth:$VERSION\`" >> $GITHUB_STEP_SUMMARY
 #          echo "- \`${{ secrets.DOCKER_USERNAME }}/videotube-upload:$VERSION\`" >> $GITHUB_STEP_SUMMARY
 #          echo "- \`${{ secrets.DOCKER_USERNAME }}/videotube-frontend:$VERSION\`" >> $GITHUB_STEP_SUMMARY
@@ -385,9 +385,9 @@
 #          echo "- **External IP**: $EXTERNAL_IP" >> $GITHUB_STEP_SUMMARY
 #          echo "" >> $GITHUB_STEP_SUMMARY
 #          echo "### Port Mapping:" >> $GITHUB_STEP_SUMMARY
-#          echo "- Frontend: Container port 80 → Host port 3000 → Caddy proxies from port 80" >> $GITHUB_STEP_SUMMARY
-#          echo "- Auth: Container port 8081 → Host port 8081 → Caddy proxies /api/v1/auth/*" >> $GITHUB_STEP_SUMMARY
-#          echo "- Upload: Container port 8082 → Host port 8082 → Caddy proxies /api/v1/upload/*" >> $GITHUB_STEP_SUMMARY
+#          echo "- Frontend: Container port 80  Host port 3000  Caddy proxies from port 80" >> $GITHUB_STEP_SUMMARY
+#          echo "- Auth: Container port 8081  Host port 8081  Caddy proxies /api/v1/auth/*" >> $GITHUB_STEP_SUMMARY
+#          echo "- Upload: Container port 8082  Host port 8082  Caddy proxies /api/v1/upload/*" >> $GITHUB_STEP_SUMMARY
 #          echo "" >> $GITHUB_STEP_SUMMARY
 #          echo "### Next Steps:" >> $GITHUB_STEP_SUMMARY
 #          echo "1. Update OAuth redirect URLs to use: http://$EXTERNAL_IP.nip.io/oauth-callback" >> $GITHUB_STEP_SUMMARY
@@ -429,11 +429,11 @@
 #        env:
 #          VERSION: ${{ needs.version.outputs.version }}
 #        run: |
-#          echo "## 🌐 Frontend Deployed!" >> $GITHUB_STEP_SUMMARY
+#          echo "##  Frontend Deployed!" >> $GITHUB_STEP_SUMMARY
 #          echo "" >> $GITHUB_STEP_SUMMARY
-#          echo "### 📦 Version: **$VERSION**" >> $GITHUB_STEP_SUMMARY
+#          echo "###  Version: **$VERSION**" >> $GITHUB_STEP_SUMMARY
 #          echo "" >> $GITHUB_STEP_SUMMARY
-#          echo "### 📱 Access Your App:" >> $GITHUB_STEP_SUMMARY
+#          echo "###  Access Your App:" >> $GITHUB_STEP_SUMMARY
 #          echo "" >> $GITHUB_STEP_SUMMARY
 #          echo "Frontend URL:" >> $GITHUB_STEP_SUMMARY
 #          echo '```' >> $GITHUB_STEP_SUMMARY

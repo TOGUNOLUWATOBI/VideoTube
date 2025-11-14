@@ -42,7 +42,7 @@ It supports video uploads, GCP transcoding, adaptive streaming, user authenticat
 
 ---
 
-# ⚙️ Environment Setup
+#  Environment Setup
 
 Before running the project, you **must** create a `.env` file for each service.
 
@@ -63,7 +63,7 @@ If not provided, the frontend will fallback to the current browser origin:
 
 ---
 
-# 💬 Discord Comment System Setup
+#  Discord Comment System Setup
 
 Our comment service uses Discord as a backend for storing and syncing comments.
 
@@ -116,7 +116,7 @@ API_ENDPOINTS.COMMENT.SEND_MESSAGE
 
 ---
 
-# 📝 comment-service `.env` Example
+#  comment-service `.env` Example
 
 ```
 PORT=8083
@@ -133,7 +133,7 @@ DATABASE_URL=postgres://user:password@localhost:5432/commentdb
 
 ---
 
-# ▶️ Running Go Services
+#  Running Go Services
 
 Install dependencies:
 
@@ -162,7 +162,7 @@ docker compose up --build
 
 ---
 
-# ▶️ Running the Frontend
+#  Running the Frontend
 
 Install:
 
@@ -191,7 +191,7 @@ if (window.ENV.API_BASE_URL) BASE_URL = window.ENV.API_BASE_URL
 
 ---
 
-# 🔗 API Endpoints (Frontend Reference)
+#  API Endpoints (Frontend Reference)
 
 Your frontend uses these endpoints:
 
@@ -231,7 +231,7 @@ API_ENDPOINTS.COMMENT.MESSAGES_BY_TOPIC(topic)
 
 ---
 
-# 🛂 Authentication
+#  Authentication
 
 JWT-based authentication.  
 Tokens are stored in `localStorage`.  
@@ -243,7 +243,7 @@ Refresh tokens handled via:
 
 ---
 
-# 🔐 Security Notes
+#  Security Notes
 
 - Never commit `.env` files  
 - Store production secrets in **GCP Secret Manager**  
@@ -252,7 +252,7 @@ Refresh tokens handled via:
 
 ---
 
-# 🧪 Tests
+#  Tests
 
 Run Go tests:
 
@@ -262,7 +262,7 @@ go test ./...
 
 ---
 
-# 📄 License
+#  License
 
 MIT License
 

@@ -209,8 +209,6 @@ Service boundary note: each bounded context/service has its own DB. This documen
 
 ## Concise SQL schema (PostgreSQL-style examples)
 
-> Names and column types follow your GORM struct field names converted to snake_case for SQL.
-
 ```sql
 CREATE TABLE users (
   id UUID PRIMARY KEY,
@@ -276,52 +274,44 @@ CREATE TABLE video_channels (
 
 ```mermaid
 erDiagram
-  USERS {
-    UUID id PK
-    varchar username
-    varchar email
-  }
+USERS {
+string id PK
+string username
+string email
+}
 
-  VIDEOS {
-    UUID id PK
-    UUID user_id FK
-    varchar title
-    varchar filename
-    varchar status
-  }
 
-  TRANSCODE_JOBS {
-    UUID id PK
-    UUID video_id FK UNIQUE
-    varchar google_job_id
-    varchar status
-    jsonb urls
-  }
+VIDEOS {
+string id PK
+string user_id FK
+string title
+string filename
+string status
+}
 
-  VIDEO_CHANNELS {
-    varchar video_title PK
-    varchar channel_id
-  }
 
-  USERS ||--o{ VIDEOS : "uploads"
-  VIDEOS ||--|| TRANSCODE_JOBS : "has"
-  VIDEOS ||--o{ VIDEO_CHANNELS : "mapped-to-by-title"
+TRANSCODE_JOBS {
+string id PK
+string video_id FK
+string google_job_id
+string status
+string urls
+}
+
+
+VIDEO_CHANNELS {
+string video_title PK
+string channel_id
+}
+
+
+USERS ||--o{ VIDEOS : uploads
+VIDEOS ||--|| TRANSCODE_JOBS : has
+VIDEOS ||--o{ VIDEO_CHANNELS : mapped_to_by_title
 ```
 
 ---
 
-## Notes
-
-* The document mirrors your code exactly: field names, struct names, and the `VideoChannel` primary key being `VideoTitle` are preserved faithfully.
-* I have not applied or included any alternative naming or recommendations in this document per your instruction.
-
-If you want, I can now:
-
-* export the Mermaid diagram as PNG/SVG (exact rendering), or
-* generate DDL for a specific RDBMS variant using these exact names,
-* or add a compact CSV or JSON file with the example records.
-
-Tell me which of those (if any) you want next.
 
 ### 2.3 APIs (REST/gRPC/GraphQL)
  

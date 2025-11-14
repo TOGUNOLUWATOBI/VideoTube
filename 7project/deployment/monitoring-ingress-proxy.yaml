@@ -1,0 +1,28 @@
+---
+# ExternalName services to allow cross-namespace access from videotube to monitoring namespace
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+  namespace: videotube
+spec:
+  type: ExternalName
+  externalName: grafana.monitoring.svc.cluster.local
+  ports:
+  - port: 3000
+    targetPort: 3000
+    protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus
+  namespace: videotube
+spec:
+  type: ExternalName
+  externalName: prometheus.monitoring.svc.cluster.local
+  ports:
+  - port: 9090
+    targetPort: 9090
+    protocol: TCP
+

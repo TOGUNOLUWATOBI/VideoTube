@@ -35,6 +35,9 @@ WORKDIR /root/
 # Copy the binary from builder
 COPY --from=builder /app/main .
 
+# (Optional) If you have a .env file or a config folder, copy it too
+# COPY .env .
+
 # Expose port
 EXPOSE 8082
 

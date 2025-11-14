@@ -108,6 +108,22 @@ data:
             target_label: __address__
             replacement: $1:8082
 
+      # Scrape Comment Service
+      - job_name: 'comment-service'
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces:
+              names:
+                - videotube
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_label_app]
+            action: keep
+            regex: comment-service
+          - source_labels: [__meta_kubernetes_pod_ip]
+            action: replace
+            target_label: __address__
+            replacement: $1:18080
+
       # Scrape Fluent Bit
       - job_name: 'fluent-bit'
         kubernetes_sd_configs:
@@ -154,6 +170,8 @@ spec:
           - '--web.console.libraries=/usr/share/prometheus/console_libraries'
           - '--web.console.templates=/usr/share/prometheus/consoles'
           - '--web.enable-lifecycle'
+          - '--web.external-url=https://34.117.37.142.nip.io/prometheus'
+          - '--web.route-prefix=/prometheus'
         ports:
         - name: web
           containerPort: 9090
@@ -171,13 +189,13 @@ spec:
             memory: 2Gi
         livenessProbe:
           httpGet:
-            path: /-/healthy
+            path: /prometheus/-/healthy
             port: 9090
           initialDelaySeconds: 30
           timeoutSeconds: 5
         readinessProbe:
           httpGet:
-            path: /-/ready
+            path: /prometheus/-/ready
             port: 9090
           initialDelaySeconds: 5
           timeoutSeconds: 5
@@ -317,9 +335,19 @@ spec:
         - name: GF_USERS_ALLOW_SIGN_UP
           value: "false"
         - name: GF_SERVER_ROOT_URL
-          value: "http://localhost:3000"
+          value: "https://34.117.37.142.nip.io/grafana"
+        - name: GF_SERVER_SERVE_FROM_SUB_PATH
+          value: "true"
         - name: GF_INSTALL_PLUGINS
           value: "grafana-piechart-panel,grafana-clock-panel"
+        - name: GF_AUTH_ANONYMOUS_ENABLED
+          value: "false"
+        - name: GF_SECURITY_ALLOW_EMBEDDING
+          value: "true"
+        - name: GF_SECURITY_COOKIE_SAMESITE
+          value: "none"
+        - name: GF_SECURITY_COOKIE_SECURE
+          value: "true"
         volumeMounts:
         - name: grafana-storage
           mountPath: /var/lib/grafana
@@ -447,4 +475,3 @@ data:
         "version": 0
       }
     }
-

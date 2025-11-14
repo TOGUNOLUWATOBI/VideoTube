@@ -15,11 +15,20 @@ const getBaseUrl = () => {
 
 const BASE_URL = getBaseUrl();
 
+const isLocal = BASE_URL.includes('localhost');
+
 const API_CONFIG = {
-  AUTH_SERVICE_URL: BASE_URL,
-  UPLOAD_SERVICE_URL: BASE_URL,
-  VIDEO_SERVICE_URL: BASE_URL, // for future use
-  COMMENT_SERVICE_URL: BASE_URL,
+  AUTH_SERVICE_URL: isLocal
+      ? 'http://localhost:8081' // Local auth port
+      : BASE_URL,
+
+  UPLOAD_SERVICE_URL: isLocal
+      ? 'http://localhost:8082' // Local upload port
+      : BASE_URL,
+
+  COMMENT_SERVICE_URL: isLocal
+      ? 'http://localhost:18080' // Local comment port
+      : BASE_URL,
 };
 
 // API endpoints

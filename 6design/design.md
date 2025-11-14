@@ -344,29 +344,56 @@ VIDEOS ||--|| TRANSCODE_JOBS : has
  
  
  ## 4. Deployment
- 
- 
- Describe the deployment strategy and infrastructure requirements.
- - Environments: dev / staging / prod (if applicable).
- dev : 
- staging : 
- prod :
- - Runtime platform: Docker, Compose, Kubernetes, serverless, PaaS.
- - Configuration & secrets: Env vars, secret manager, .env files (never commit secrets).
- - Build & release: How artifacts are built; link to CI/CD if used.
- - Deployment steps: Summarize here; full, reproducible steps must be in report.md.
- Build Docker images locally or via CI.
- Push images to Docker Hub or GCR.
- Deploy backend services to Cloud Run or VMs.
- Deploy frontend to static hosting or CDN.
- Update DB schema if needed (via GORM migrations).
- Set environment variables / secrets in the runtime environment.
- Run smoke tests to confirm deployment.
- 
- 
- - Scaling strategy: Horizontal/vertical scaling, autoscaling triggers.
- 
- 
+
+### Deployment Strategy and Infrastructure Requirements
+
+**Environments:**
+
+- **Dev:**  
+  Services run locally using Docker Compose for rapid development and testing.  
+  Developers can iterate without deploying to the cloud.
+
+- **Staging:**  
+  Pre-production environment on GCP Kubernetes for integration tests and feature validation before production deployment.  
+  Access is restricted to team members for internal testing.
+
+- **Prod:**  
+  Production environment on GCP Kubernetes.  
+  Services are accessible via a secure HTTPS Ingress and videos are delivered through a CDN for fast and reliable streaming.
+
+**Runtime Platform:**  
+- Backend and frontend containerized using **Docker**.  
+- Orchestration and deployment with **Kubernetes (GKE)**.  
+- CI/CD automated via **GitHub Actions**.  
+- Cloud services managed by **Google Cloud Platform (Cloud Storage, Cloud Run, Transcoder API, Cloud SQL for PostgreSQL)**.
+
+**Configuration & Secrets:**  
+- Secrets are managed via **GitHub Secrets** in the CI/CD pipeline.  
+- Environment variables are injected into Kubernetes pods using **Secrets** and **ConfigMaps**.  
+- `.env` files are used only for local development and are **never committed** to GitHub.
+
+**Build & Release:**  
+- Docker images are built via GitHub Actions.  
+- Each service image is tagged with: `latest`, `version timestamp`, and `short SHA` for tracking.  
+- Images are pushed to **Docker Hub** or **Google Container Registry (GCR)**.  
+- Kubernetes manifests (Deployments, Services, Ingress) are applied automatically via GitHub Actions.  
+- Database migrations are applied using **GORM** at backend service startup if needed.
+
+**Deployment Steps (Summary):**  
+1. Build Docker images locally or via CI.  
+2. Push images to Docker Hub or GCR.  
+3. Deploy backend services to **Kubernetes (GKE)**.  
+4. Deploy frontend to CDN or static hosting via Ingress.  
+5. Update database schema if necessary.  
+6. Set environment variables and secrets in the runtime environment.  
+7. Run **smoke tests** to verify all services are functioning correctly.
+
+**Scaling Strategy:**  
+- **Horizontal scaling** for backend services via Kubernetes Deployments (multiple replicas).  
+- **Autoscaling** based on CPU and memory usage using Kubernetes HPA (Horizontal Pod Autoscaler).  
+- Frontend served via CDN for fast, scalable delivery.  
+- Storage and Transcoder services are managed by GCP, providing automatic scaling as demand increases.
+
  ---
  
  

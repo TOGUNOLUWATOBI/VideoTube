@@ -7,37 +7,40 @@
  | Team Members | Romain Auchet / Oluwatobi Togun |
  | Repository URL | https://github.com/dat515-2025/Group-20 |
  | Version | v0.2 |
- | Last Updated | 2025-11-13 |
+ | Last Updated | 2025-11-14 |
  
- 
- ## 1. Overview
- 
- 
- - Problem statement: What problem are you solving? 
- **We want to create a video streaming service that meets the ever-high demand for video content available online. We want to try to get a comment section that feel alive and not just feedbacks on the video but questions about the topic that can easily be answered in real time with a discord api**
- 
- 
- - Target users / personas: Who benefits from this? 
- **People looking for information or entertainment. People who wants to share videos. People who wants interactions with the community or quick responses**
- 
- 
- - Primary objectives:
- **-accessibility for everyone** 
- **-possibility to interact with other people** 
- **-intuitive uploading system**
- 
- 
- - Non-goals: What is explicitly out of scope? 
- **-automatized verification of the content** 
- **-dmca implementation** 
- **-ads implementation**
- 
- 
- - Key features: Short bullet list of core functionality. 
- **-uploading video** 
- **-user profile** 
- **-watch Videos** 
- **-possibility to comment videos** 
+
+
+## 1. Overview
+
+- **Problem statement:**  
+  We build a cloud-native video streaming service that lets users upload, process, and stream videos reliably at scale. The product includes an integrated comments experience for near real-time interaction.
+
+- **Target users / personas:**  
+  - Casual viewers who want responsive playback and community discussion.  
+  - Content creators who upload and manage videos.  
+  - Community members who want fast answers and conversational discussion.
+
+- **Primary objectives:**  
+  - Fast, reliable video delivery using a managed CDN.  
+  - Automatic, managed transcoding to produce multi-bitrate outputs.  
+  - Seamless upload flow with signed URLs.  
+  - Community interaction via comments service.  
+  - Clear separation of concerns with small Go microservices.
+
+- **Non-goals:**  
+  - Automated content moderation / DMCA.  
+  - Ads platform.  
+  - Full automated content classification.
+
+- **Key features:**  
+  - Video upload with server-created stub + signed URL.  
+  - Managed transcoding (GCP Transcoder).  
+  - CDN-backed playback.  
+  - Video metadata stored in PostgreSQL.  
+  - Comment service for messaging and channels.
+
+---
 
  
  
@@ -117,15 +120,14 @@ type VideoChannel struct {
 }
 ```
 
-This document represents that exact shape and naming: `video_title` is the primary key for the `video_channels` table (lowercased as in SQL examples below) and is the column used to map to videos by title.
 
 ### Relationships
 
 * **User 1 — N Video**: A user can upload multiple videos. `videos.user_id` → `users.id`.
-* **Video 1 — 0..1 TranscodeJob**: Each video can have at most one TranscodeJob; modeled as 1:1 using `transcode_jobs.video_id` unique FK to `videos.id` (names match your implementation).
-* **Video — VideoChannel**: Videos are associated to channels using the video title. `video_channels.video_title` maps to `videos.title`. The `video_channels` table uses `video_title` as its primary key per your implementation.
+* **Video 1 — 0..1 TranscodeJob**: Each video can have at most one TranscodeJob; modeled as 1:1 using `transcode_jobs.video_id` unique FK to `videos.id` 
+* **Video — VideoChannel**: Videos are associated to channels using the video title. 
 
-Service boundary note: each bounded context/service has its own DB. This document still uses the exact column names and types from your code; you can decide whether to enforce DB-level foreign keys across services or keep them as application-level UUID/title references.
+Service boundary note: each bounded context/service has its own DB. 
 
 ---
 
@@ -201,127 +203,53 @@ Service boundary note: each bounded context/service has its own DB. This documen
 ```json
 {
   "video_title": "Holiday Trip",
-  "channel_id": "travel-vlogs"
+  "channel_id": "11251556655645465"
 }
 ```
 
----
 
-## Concise SQL schema (PostgreSQL-style examples)
-
-> Names and column types follow your GORM struct field names converted to snake_case for SQL.
-
-```sql
-CREATE TABLE users (
-  id UUID PRIMARY KEY,
-  username VARCHAR(255) UNIQUE NOT NULL,
-  email VARCHAR(255) UNIQUE NOT NULL,
-  password_hash VARCHAR(255),
-  avatar_url VARCHAR(255),
-  provider VARCHAR(50),
-  provider_id VARCHAR(255),
-  email_verified BOOLEAN DEFAULT false,
-  email_verify_token VARCHAR(255),
-  password_reset_token VARCHAR(255),
-  password_reset_expiry TIMESTAMP,
-  created_at TIMESTAMP NOT NULL DEFAULT now(),
-  updated_at TIMESTAMP NOT NULL DEFAULT now()
-);
-
-CREATE TABLE videos (
-  id UUID PRIMARY KEY,
-  user_id UUID NOT NULL,
-  title VARCHAR(255) NOT NULL,
-  description TEXT,
-  filename VARCHAR(255) NOT NULL,
-  original_url VARCHAR(500),
-  status VARCHAR(50) NOT NULL DEFAULT 'queued',
-  is_public BOOLEAN NOT NULL,
-  thumbnail_url VARCHAR(500),
-  file_size BIGINT NOT NULL,
-  duration BIGINT,
-  format VARCHAR(50),
-  resolution VARCHAR(50),
-  created_at TIMESTAMP NOT NULL DEFAULT now(),
-  updated_at TIMESTAMP NOT NULL DEFAULT now(),
-  CONSTRAINT fk_videos_user FOREIGN KEY (user_id) REFERENCES users(id)
-);
-
-CREATE TABLE transcode_jobs (
-  id UUID PRIMARY KEY,
-  video_id UUID UNIQUE NOT NULL,
-  google_job_id VARCHAR(255) UNIQUE,
-  status VARCHAR(50) NOT NULL DEFAULT 'pending',
-  progress INTEGER DEFAULT 0,
-  error_msg TEXT,
-  urls JSONB,
-  google_job_name VARCHAR(500),
-  location VARCHAR(100),
-  created_at TIMESTAMP NOT NULL DEFAULT now(),
-  updated_at TIMESTAMP NOT NULL DEFAULT now(),
-  started_at TIMESTAMP,
-  finished_at TIMESTAMP,
-  CONSTRAINT fk_transcode_video FOREIGN KEY (video_id) REFERENCES videos(id)
-);
-
-CREATE TABLE video_channels (
-  video_title VARCHAR(255) PRIMARY KEY,
-  channel_id VARCHAR(255) NOT NULL
-);
-```
-
----
 
 ## ER diagram 
 
 ```mermaid
 erDiagram
-  USERS {
-    UUID id PK
-    varchar username
-    varchar email
-  }
+USERS {
+string id PK
+string username
+string email
+}
 
-  VIDEOS {
-    UUID id PK
-    UUID user_id FK
-    varchar title
-    varchar filename
-    varchar status
-  }
 
-  TRANSCODE_JOBS {
-    UUID id PK
-    UUID video_id FK UNIQUE
-    varchar google_job_id
-    varchar status
-    jsonb urls
-  }
+VIDEOS {
+string id PK
+string user_id FK
+string title
+string filename
+string status
+}
 
-  VIDEO_CHANNELS {
-    varchar video_title PK
-    varchar channel_id
-  }
 
-  USERS ||--o{ VIDEOS : "uploads"
-  VIDEOS ||--|| TRANSCODE_JOBS : "has"
-  VIDEOS ||--o{ VIDEO_CHANNELS : "mapped-to-by-title"
+TRANSCODE_JOBS {
+string id PK
+string video_id FK
+string google_job_id
+string status
+string urls
+}
+
+
+VIDEO_CHANNELS {
+string video_title PK
+string channel_id
+}
+
+
+USERS ||--o{ VIDEOS : uploads
+VIDEOS ||--|| TRANSCODE_JOBS : has
 ```
 
 ---
 
-## Notes
-
-* The document mirrors your code exactly: field names, struct names, and the `VideoChannel` primary key being `VideoTitle` are preserved faithfully.
-* I have not applied or included any alternative naming or recommendations in this document per your instruction.
-
-If you want, I can now:
-
-* export the Mermaid diagram as PNG/SVG (exact rendering), or
-* generate DDL for a specific RDBMS variant using these exact names,
-* or add a compact CSV or JSON file with the example records.
-
-Tell me which of those (if any) you want next.
 
 ### 2.3 APIs (REST/gRPC/GraphQL)
  
@@ -332,23 +260,49 @@ Tell me which of those (if any) you want next.
  Authentication: Using Json Web Tokens(JWTs)
  
  
- Auth:
- POST /api/v1/auth/signup
- POST /api/v1/auth/login
- POST /api/v1/auth/refresh
- POST /api/v1/user/get-profile
- Videos:
- POST /api/v1/videos -> create video stub + signed upload URL
- POST /api/v1/videos/:id/commit -> confirm upload
- GET /api/v1/videos/:id -> video metadata
- GET /api/v1/videos?search=&sort= -> listing
- PATCH /api/v1/videos/:id -> update title/description
- Engagement:
- GET /api/v1/videos/:id/comments
- POST /api/v1/videos/:id/comments
- POST /api/v1/videos/:id/report
- POST /api/v1/videos/:id/like / DELETE/api/videos/:id/like
- 
+ - Interface style: RESTful HTTP/JSON.  
+- Auth via JWT.
+
+### Auth Service
+
+| Endpoint | Method | Description |
+|----------|--------|------------|
+| /api/v1/auth/signup | POST | User registration |
+| /api/v1/auth/login | POST | User login |
+| /api/v1/auth/profile | GET | Get user profile |
+| /api/v1/auth/verify-email | POST | Verify user email |
+| /api/v1/auth/forgot-password | POST | Request password reset |
+| /api/v1/auth/reset-password | POST | Reset password |
+| /api/v1/auth/refresh | POST | Refresh JWT |
+| /api/v1/auth/google/login | GET | Google OAuth login |
+| /api/v1/auth/google/callback | GET | Google OAuth callback |
+| /api/v1/auth/microsoft/login | GET | Microsoft OAuth login |
+| /api/v1/auth/microsoft/callback | GET | Microsoft OAuth callback |
+
+### Upload Service
+
+| Endpoint | Method | Description |
+|----------|--------|------------|
+| /api/v1/upload/video | POST | Upload a single video |
+| /api/v1/upload/videos | POST | Upload multiple videos |
+| /api/v1/upload/public-videos | GET | List public videos |
+| /api/v1/upload/video/:id | GET | Get video metadata |
+| /api/v1/upload/video/:id/stream-urls | GET | Get streaming URLs |
+| /api/v1/upload/video/:id | DELETE | Delete video |
+
+### Comment Service
+
+| Endpoint | Method | Description |
+|----------|--------|------------|
+| /api/v1/comment/messages | GET | List messages |
+| /api/v1/comment/messages?topic=:topic | GET | List messages by topic |
+| /api/v1/comment/messages?channel_id=:id | GET | List messages by channel |
+| /api/v1/comment/create-channel | POST | Create new channel |
+| /api/v1/comment/channel-by-title?title=:title | GET | Get channel by title |
+| /api/v1/comment/send-message | POST | Send a message |
+| /api/v1/comment/health | GET | Health check |
+
+---
  
  
  
@@ -390,29 +344,56 @@ Tell me which of those (if any) you want next.
  
  
  ## 4. Deployment
- 
- 
- Describe the deployment strategy and infrastructure requirements.
- - Environments: dev / staging / prod (if applicable).
- dev : 
- staging : 
- prod :
- - Runtime platform: Docker, Compose, Kubernetes, serverless, PaaS.
- - Configuration & secrets: Env vars, secret manager, .env files (never commit secrets).
- - Build & release: How artifacts are built; link to CI/CD if used.
- - Deployment steps: Summarize here; full, reproducible steps must be in report.md.
- Build Docker images locally or via CI.
- Push images to Docker Hub or GCR.
- Deploy backend services to Cloud Run or VMs.
- Deploy frontend to static hosting or CDN.
- Update DB schema if needed (via GORM migrations).
- Set environment variables / secrets in the runtime environment.
- Run smoke tests to confirm deployment.
- 
- 
- - Scaling strategy: Horizontal/vertical scaling, autoscaling triggers.
- 
- 
+
+### Deployment Strategy and Infrastructure Requirements
+
+**Environments:**
+
+- **Dev:**  
+  Services run locally using Docker Compose for rapid development and testing.  
+  Developers can iterate without deploying to the cloud.
+
+- **Staging:**  
+  Pre-production environment on GCP Kubernetes for integration tests and feature validation before production deployment.  
+  Access is restricted to team members for internal testing.
+
+- **Prod:**  
+  Production environment on GCP Kubernetes.  
+  Services are accessible via a secure HTTPS Ingress and videos are delivered through a CDN for fast and reliable streaming.
+
+**Runtime Platform:**  
+- Backend and frontend containerized using **Docker**.  
+- Orchestration and deployment with **Kubernetes (GKE)**.  
+- CI/CD automated via **GitHub Actions**.  
+- Cloud services managed by **Google Cloud Platform (Cloud Storage, Cloud Run, Transcoder API, Cloud SQL for PostgreSQL)**.
+
+**Configuration & Secrets:**  
+- Secrets are managed via **GitHub Secrets** in the CI/CD pipeline.  
+- Environment variables are injected into Kubernetes pods using **Secrets** and **ConfigMaps**.  
+- `.env` files are used only for local development and are **never committed** to GitHub.
+
+**Build & Release:**  
+- Docker images are built via GitHub Actions.  
+- Each service image is tagged with: `latest`, `version timestamp`, and `short SHA` for tracking.  
+- Images are pushed to **Docker Hub** or **Google Container Registry (GCR)**.  
+- Kubernetes manifests (Deployments, Services, Ingress) are applied automatically via GitHub Actions.  
+- Database migrations are applied using **GORM** at backend service startup if needed.
+
+**Deployment Steps (Summary):**  
+1. Build Docker images locally or via CI.  
+2. Push images to Docker Hub or GCR.  
+3. Deploy backend services to **Kubernetes (GKE)**.  
+4. Deploy frontend to CDN or static hosting via Ingress.  
+5. Update database schema if necessary.  
+6. Set environment variables and secrets in the runtime environment.  
+7. Run **smoke tests** to verify all services are functioning correctly.
+
+**Scaling Strategy:**  
+- **Horizontal scaling** for backend services via Kubernetes Deployments (multiple replicas).  
+- **Autoscaling** based on CPU and memory usage using Kubernetes HPA (Horizontal Pod Autoscaler).  
+- Frontend served via CDN for fast, scalable delivery.  
+- Storage and Transcoder services are managed by GCP, providing automatic scaling as demand increases.
+
  ---
  
  

@@ -188,7 +188,7 @@ Before building, let's install the frontend dependencies:
 ```bash
 # We're currently in: VideoTube/Group-20/
 # Navigate to the frontend directory
-cd 7project/frontend
+cd 7project/src/frontend
 
 # Install all required npm packages
 npm install
@@ -274,7 +274,7 @@ Let's run each service locally using Docker. We'll start from the project root a
 cd ../../..
 
 # Navigate to the frontend directory
-cd 7project/frontend
+cd 7project/src/frontend
 
 # Option 1: Run the container directly
 docker run -d -p 3000:80 --name videotube-frontend videotube-frontend
@@ -443,7 +443,7 @@ Once images are built, the workflow deploys them to the Kubernetes cluster:
    For each service (auth, upload, comment, frontend), the workflow:
    ```bash
    # Apply the deployment configuration
-   kubectl apply -f 7project/deployment/auth-service-deployment.yaml
+   kubectl apply -f 7project/src/deployment/auth-service-deployment.yaml
    
    # Update the image to the new version
    kubectl set image deployment/auth-service \
@@ -457,7 +457,7 @@ Once images are built, the workflow deploys them to the Kubernetes cluster:
 4. **Deploy Ingress**
    ```bash
    # Deploy ingress for external access
-   kubectl apply -f 7project/deployment/ingress.yaml
+   kubectl apply -f 7project/src/deployment/ingress.yaml
    ```
 
 5. **Deployment Status Report**
@@ -554,7 +554,7 @@ Comment Service: https://INGRESS_IP.nip.io/api/v1/comment
 
 The deployment is configured in:
 - **Workflow**: `.github/workflows/k8s-deploy.yml`
-- **Kubernetes manifests**: `7project/deployment/*.yaml`
+- **Kubernetes manifests**: `7project/src/deployment/*.yaml`
 - **Namespace**: `videotube`
 - **Image registry**: Docker Hub
 
@@ -621,7 +621,7 @@ The auth service has comprehensive tests covering authentication, JWT tokens, an
 
 ```bash
 # Navigate to the auth service directory
-cd 7project/services/auth-service
+cd 7project/src/services/auth-service
 
 # Run all auth service tests
 go test ./tests/... -v
@@ -664,10 +664,10 @@ Unit tests check individual functions and components in isolation:
 cd ../../..
 
 # Run unit tests across all services
-go test ./7project/services/*/tests/unit/... -v
+go test ./7project/src/services/*/tests/unit/... -v
 
 # Or run unit tests for a specific service:
-cd 7project/services/auth-service
+cd 7project/src/services/auth-service
 go test ./tests/unit/... -v
 ```
 
@@ -682,10 +682,10 @@ Integration tests verify that different components work together correctly:
 cd ~/VideoTube/Group-20
 
 # Run integration tests (these may require Docker containers to be running)
-go test ./7project/services/*/tests/integration/... -v
+go test ./7project/src/services/*/tests/integration/... -v
 
 # For auth service integration tests:
-cd 7project/services/auth-service
+cd 7project/src/services/auth-service
 go test ./tests/integration/... -v
 
 # For upload service integration tests:
@@ -704,7 +704,7 @@ End-to-end tests verify the complete user flow from frontend to backend:
 
 ```bash
 # Navigate to the tests directory
-cd ~/VideoTube/Group-20/7project/tests
+cd ~/VideoTube/Group-20/7project/src/tests
 
 # Set up the test environment
 # Make sure all services are running (see Deployment section)
@@ -720,7 +720,7 @@ We use k6 for load testing and performance benchmarking:
 
 ```bash
 # Navigate to the performance tests directory
-cd ~/VideoTube/Group-20/7project/tests/performance
+cd ~/VideoTube/Group-20/7project/src/tests/performance
 
 # Run the load test
 k6 run load-test.js
@@ -789,7 +789,7 @@ To check test coverage for a service:
 
 ```bash
 # Navigate to a service directory
-cd ~/VideoTube/Group-20/7project/services/auth-service
+cd ~/VideoTube/Group-20/7project/src/services/auth-service
 
 # Generate coverage report
 go test ./... -coverprofile=coverage.out
@@ -881,18 +881,19 @@ os.Setenv("GOOGLE_CLIENT_SECRET", "dummy")
 > This information is used for individual grading.
 > Link to the specific commit on GitHub for each contribution.
 
-| Task/Component                                                      | Assigned To | Status         | Time Spent | Difficulty | Notes       |
-| ------------------------------------------------------------------- | ----------- |----------------| ---------- | ---------- | ----------- |
-| [Project Setup & Repository]                                         | Oluwatobi/Romain | Complete     | [1 hours]  | Easy    | 3 folders : Projet / Design / Meetings |
-| [Design Document](https://github.com/dat515-2025/Group-20/tree/main/6design)         | Oluwatobi/Romain | Complete     | [9 hours]  | Medium     | We simplified our initial architecture diagram |
-| [Backend API Development](https://github.com/dat515-2025/Group-20/tree/main/7project/services) | Oluwatobi/Romain| Complete | [41 hours]  | Hard       | [Any notes] |
-| [Database Setup & Models](https://github.com/dat515-2025/Group-20/tree/main/7project/services) | Oluwatobi/Romain     | Complete | [X hours]  | Medium     | [Any notes] |
-| [Frontend Development](https://github.com/dat515-2025/Group-20/tree/main/7project/frontend)    | Romain/Oluwatobi| Complete | [44 hours]  | Medium     | [Any notes] |
-| [Docker Configuration](https://github.com/dat515-2025/Group-20/blob/main/.github/workflows/deploy.yml)    | Oluwatobi      | Complete | [X hours]  | Easy       | [Any notes] |
-| [Cloud Deployment](https://github.com/dat515-2025/Group-20/blob/main/7project/GCP_VM_DEPLOYMENT.md)        | Oluwatobi      | Complete | [15 hours]  | Hard       | [Any notes] |
-| [Testing Implementation](https://github.com/dat515-2025/Group-20/tree/main/7project/tests)  | Oluwatobi      | Complete | [7 hours]  | Medium     | [Any notes] |
-| [Documentation](https://github.com/dat515-2025/Group-20/blob/main/7project/report.md)           | Romain      | In Progress | [5 hours]  | Easy       | [Any notes] |
-| [Presentation Video](""https://www.youtube.com/watch?v=eKJMjmPt1TA"")      | Romain      | In progress  | [18 hours]  | Medium     | Video editing, recording of the projet demonstration |
+| Task/Component                                                                                         | Assigned To | Status         | Time Spent | Difficulty | Notes       |
+|--------------------------------------------------------------------------------------------------------| ----------- |----------------| ---------- | ---------- | ----------- |
+| [Project Setup & Repository]                                                                           | Oluwatobi/Romain | Complete     | [1 hours]  | Easy    | 3 folders : Projet / Design / Meetings |
+| [Design Document](https://github.com/dat515-2025/Group-20/tree/main/6design)                           | Oluwatobi/Romain | Complete     | [9 hours]  | Medium     | We simplified our initial architecture diagram |
+| [Backend API Development](https://github.com/dat515-2025/Group-20/tree/main/7project/src/services)     | Oluwatobi/Romain| Complete | [41 hours]  | Hard       | [Any notes] |
+| [Database Setup & Models](https://github.com/dat515-2025/Group-20/tree/main/7project/src/services)     | Oluwatobi/Romain     | Complete | [X hours]  | Medium     | [Any notes] |
+| [Frontend Development](https://github.com/dat515-2025/Group-20/tree/main/7project/src/frontend)        | Romain/Oluwatobi| Complete | [44 hours]  | Medium     | [Any notes] |
+| [Docker Configuration](https://github.com/dat515-2025/Group-20/blob/main/.github/workflows/deploy.yml) | Oluwatobi      | Complete | [X hours]  | Easy       | [Any notes] |
+| [Cloud Deployment](https://github.com/dat515-2025/Group-20/blob/main/7project/src/GCP_VM_DEPLOYMENT.md) | Oluwatobi      | Complete | [15 hours]  | Hard       | [Any notes] |
+| [CI/CD](https://github.com/dat515-2025/Group-20/blob/main/github/workflows/k8s-deploy.yml))            | Oluwatobi      | Complete | [15 hours]  | Hard       | [Any notes] |
+| [Testing Implementation](https://github.com/dat515-2025/Group-20/tree/main/7project/src/tests)         | Oluwatobi      | Complete | [7 hours]  | Medium     | [Any notes] |
+| [Documentation](https://github.com/dat515-2025/Group-20/blob/main/Se/report.md)                        | Romain      | In Progress | [5 hours]  | Easy       | [Any notes] |
+| [Presentation Video](""https://www.youtube.com/watch?v=eKJMjmPt1TA"")                                  | Romain      | In progress  | [18 hours]  | Medium     | Video editing, recording of the projet demonstration |
 
 Legend: Complete | In Progress | Pending | Not Started
 
@@ -929,22 +930,31 @@ Legend: Complete | In Progress | Pending | Not Started
 
 ### [Oluwatobi Togun]
 
-| Date    | Activity                            | Hours  | Description                                                                                                                                                              |
-|---------|-------------------------------------|--------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [19/09] | Group creation and design docuent   | [4.0]  | Repository setup, project idea                                                                                                                                           |
-| [30/09] | Design document and Database design | [4.0]  | First version of the design doc finished                                                                                                                                 |
-| [11/10] | Backend Development                 | [5.0]  | Created user and profile services and Added Jwt and oauth implementation (Google and Microsoft)                                                                          |
-| [11/10] | Backend Development                 | [3.0]  | Added some test (Unit, integration and Test) and restructured the code for better readability                       XX                                                     |
-| [14/10] | Backend Development                 | [1.5]  | Added swagger implementation for auth services, added basic docker script                                                                                                |
-| [14/10] | Backend Development                 | [7.0]  | Added upload service with restructure from auth service, also added the google api call for transcoding.                                                                 |
-| [14/10] | Testing                             | [2.0]  | Auth service local testing                                                                                                                                               |
-| [19/10] | Frontend                            | [5.0]  | Restructured and optimized frontend design and also made it compatible across devices                                                                                    |
-| [21/10] | Frontend                            | [5.0]  | Further optimization of styling and integration to backend                                                                                                               |
-| [21/10] | Testing                             | [2.0]  | Testing complete integration flow                                                                                                                                        |
-| [23/10] | Cloud Configuration                 | [3.0]  | GCP, Github and docker setup and configuration                                                                                                                           |
-| [26/10] | Deployment                          | [12.0] | Github action pipeline, deploying to gcp, added reverse proxy (CADDY) to enable security..  Restructred code to use GCP for secrets and also changed routing on frontend |
-| [29/10] | Backend                             | [2.0]  | Changed user privacy flow and implemented thumbnail generation for videos                                                                                                |
-| [29/10] | Frontend                            | [3.0]  | Implemented user privacy flow and display  thumbnails of videos now                                                                                                      |
+| Date       | Activity                              | Hours  | Description                                                                                                                                                              | Link to commit |
+|------------|---------------------------------------|--------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------|
+| [08-09/10] | Project Setup & Repository            | [4.0]  | Repository setup, project idea, codebase restructure                                                                                                                     | https://github.com/dat515-2025/Group-20/commit/1fa075b https://github.com/dat515-2025/Group-20/commit/dcedc94 |
+| [09/10]    | Documentation                         | [0.5]  | Updated general readme file                                                                                                                                              | https://github.com/dat515-2025/Group-20/commit/75599df |
+| [11/10]    | Backend Development - Auth Service    | [5.0]  | Initial auth service with JWT implementation, OAuth (Google/Microsoft), login/signup                                                                                     | https://github.com/dat515-2025/Group-20/commit/ad06afe https://github.com/dat515-2025/Group-20/commit/e5eeab0 |
+| [14/10]    | Backend Development - Auth Service    | [7.0]  | Restructured code (controller → service → repositories pattern), improved maintainability, updated Go modules                                                            | https://github.com/dat515-2025/Group-20/commit/0f8aff3 https://github.com/dat515-2025/Group-20/commit/9ba7a43 https://github.com/dat515-2025/Group-20/commit/fab8ed2 |
+| [14/10]    | Backend Development - Upload Service  | [4.0]  | Created upload service with video handling, added swagger documentation                                                                                                  | https://github.com/dat515-2025/Group-20/commit/20e80b8 https://github.com/dat515-2025/Group-20/commit/bb510b4 |
+| [14/10]    | Testing                               | [2.0]  | Auth service local testing and confirmation                                                                                                                              | https://github.com/dat515-2025/Group-20/commit/f12e9f1 |
+| [15/10]    | Backend Development - Upload Service  | [6.0]  | Integrated GCP Transcoder API, fixed OAuth Google implementation, transcoding working end-to-end                                                                         | https://github.com/dat515-2025/Group-20/commit/eed50a1 https://github.com/dat515-2025/Group-20/commit/bae4d00 |
+| [19/10]    | Frontend Integration                  | [5.0]  | Frontend optimization, improved responsiveness and device compatibility                                                                                                  | https://github.com/dat515-2025/Group-20/commit/eeccbf7 |
+| [21/10]    | Frontend & Deployment                 | [7.0]  | Frontend integrated with backend, deployment steps documentation, frontend improvements                                                                                  | https://github.com/dat515-2025/Group-20/commit/9290518 https://github.com/dat515-2025/Group-20/commit/88669e2 |
+| [22/10]    | Cloud Deployment Setup                | [3.0]  | Initial deployment configuration and scripts                                                                                                                             | https://github.com/dat515-2025/Group-20/commit/f87c667 https://github.com/dat515-2025/Group-20/commit/4076327 |
+| [26-27/10] | Cloud Deployment - GCP                | [12.0] | Multiple deployment iterations, configured Caddy reverse proxy, SSL setup, fixed port conflicts, Docker deployment optimizations                                         | https://github.com/dat515-2025/Group-20/commit/60405b1 https://github.com/dat515-2025/Group-20/commit/526ecec https://github.com/dat515-2025/Group-20/commit/d15f3ac |
+| [29/10]    | Backend & Frontend - Privacy Flow     | [5.0]  | Implemented user privacy flow, added thumbnail generation for videos, updated frontend to display thumbnails                                                            | https://github.com/dat515-2025/Group-20/commit/ea76c95 https://github.com/dat515-2025/Group-20/commit/a03e33b |
+| [29-30/10] | Testing & Bug Fixes                   | [3.0]  | Fixed ispublic tests in upload service, resolved privacy flow issues                                                                                                     | https://github.com/dat515-2025/Group-20/commit/d3884c0 https://github.com/dat515-2025/Group-20/commit/b5e1497 |
+| [03/11]    | Infrastructure - Kubernetes Migration | [12.0] | Migrated from Docker to Kubernetes deployment, initial K8s configuration and cluster setup                                                                               | https://github.com/dat515-2025/Group-20/commit/7298449 |
+| [03/11]    | Monitoring Implementation             | [4.0]  | Added Grafana and Prometheus for monitoring, metrics collection, and observability across all services                                                                  | https://github.com/dat515-2025/Group-20/commit/49325a3 |
+| [03-04/11] | Deployment & Documentation            | [4.0]  | Multiple deployment script improvements, enhanced Swagger API documentation for better developer experience                                                               | https://github.com/dat515-2025/Group-20/commit/c828029 https://github.com/dat515-2025/Group-20/commit/47fce49 |
+| [05/11]    | Backend Services Deployment           | [5.0]  | Deployed comment service to Kubernetes, fixed auth service issues, reverted problematic changes                                                                          | https://github.com/dat515-2025/Group-20/commit/99e67d4 https://github.com/dat515-2025/Group-20/commit/9ed1acb https://github.com/dat515-2025/Group-20/commit/aa07c40 |
+| [06/11]    | Feature - Public Video Access         | [3.0]  | Implemented optional authorization for stream URLs to allow public video viewing without authentication                                                                   | https://github.com/dat515-2025/Group-20/commit/d8071cc |
+| [09-10/11] | Bug Fixes & Local Development         | [4.0]  | Fixed video screen display issues, updated Docker Compose configurations for better local development compatibility                                                       | https://github.com/dat515-2025/Group-20/commit/e3dbc95 https://github.com/dat515-2025/Group-20/commit/80450aa |
+| [14/11]    | Code Restructure & Organization       | [7.0]  | Major code restructuring for improved maintainability, better folder organization, moved services to src/ directory                                                      | https://github.com/dat515-2025/Group-20/commit/7924c47 https://github.com/dat515-2025/Group-20/commit/3837d30 |
+| [14-15/11] | Deployment & OAuth Fixes              | [4.0]  | Fixed OAuth 403 errors (CORS and security middleware), built and deployed Docker images for AMD64 architecture, created architecture diagrams                            | https://github.com/dat515-2025/Group-20/commit/85cb212 https://github.com/dat515-2025/Group-20/commit/a1de0d9 |
+
+| **Total** |                                       | **[101.0]** |                                                                                                          |
 
 | **Total** |                                     | **[XX.X** |                                                                                                          |
 

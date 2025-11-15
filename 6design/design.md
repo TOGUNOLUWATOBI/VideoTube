@@ -52,15 +52,95 @@
  
  ### 2.1 System diagram
 ```mermaid
-flowchart LR
-    Client[Client] -->|Requests| Backend[Backend]
-    Backend -->|Auth/Data| Database[(Database)]
-    Backend -->|Store/Retrieve| Storage[(Storage)]
-    Backend -->|Process| Processing[Processing]
-    Processing -->|Update| Storage
-    Storage -->|Deliver| CDN[CDN]
-    Database --> Backend[Backend]
-    CDN -->|Stream| Client
+flowchart TB
+    USER[User<br/>Web Browser]
+
+    subgraph Frontend["Frontend Layer"]
+        FE[React Application<br/>Vite + React Router]
+    end
+
+    subgraph Backend["Backend Services Layer"]
+        SERVICES[Microservices<br/>Auth, Upload, Comment]
+    end
+
+    subgraph Storage["Storage & Database Layer"]
+        DB[(PostgreSQL<br/>Databases)]
+        STORAGE[Google Cloud Storage<br/>Video Files]
+    end
+
+    subgraph ThirdParty["3rd Party APIs"]
+        APIS[External Services<br/>OAuth, Discord, Transcoder, Email]
+    end
+
+    USER <-->|HTTPS| FE
+    FE <-->|REST API| SERVICES
+    SERVICES <-->|Query/Store| DB
+    SERVICES <-->|Upload/Stream| STORAGE
+    SERVICES <-->|Integrate| APIS
+Detailed Diagram
+
+flowchart TB
+    %% Frontend
+    FE[Frontend<br/>React + Vite<br/>Port: 80/443]
+
+    %% Backend Services
+    AUTH[Auth Service<br/>Go/Gin<br/>Port: 8081]
+    UPLOAD[Upload Service<br/>Go/Gin<br/>Port: 8082]
+    COMMENT[Comment Service<br/>Go<br/>Port: 18080]
+
+    %% Databases
+    AUTHDB[(Auth DB<br/>PostgreSQL)]
+    UPLOADDB[(Upload DB<br/>PostgreSQL)]
+    COMMENTDB[(Comment DB<br/>PostgreSQL)]
+
+    %% External Services - Auth Specific
+    GOOGLE[Google OAuth]
+    MICROSOFT[Microsoft OAuth]
+
+    %% External Services - Upload Specific
+    GCS[Google Cloud Storage<br/>Video Storage]
+    TRANSCODER[Google Transcoder API<br/>Video Processing]
+
+    %% External Services - Comment Specific
+    DISCORD[Discord API<br/>Comments Backend]
+
+    %% Shared Services
+    SECRETS[GCP Secret Manager<br/>Shared Configuration]
+    PROM[Prometheus<br/>Metrics Collection<br/>Port: 9090]
+    GRAFANA[Grafana<br/>Visualization<br/>Port: 3000]
+
+    %% Frontend to Services
+    FE <--> AUTH
+    FE <--> UPLOAD
+    FE <--> COMMENT
+
+    %% Services to Databases
+    AUTH <--> AUTHDB
+    UPLOAD <--> UPLOADDB
+    COMMENT <--> COMMENTDB
+
+    %% Auth Service Connections
+    AUTH <--> GOOGLE
+    AUTH <--> MICROSOFT
+
+    %% Upload Service Connections
+    UPLOAD <--> GCS
+    UPLOAD <--> TRANSCODER
+    TRANSCODER <--> GCS
+
+    %% Comment Service Connections
+    COMMENT <--> DISCORD
+
+    %% Shared Secret Manager Connections
+    SECRETS <--> AUTH
+    SECRETS <--> UPLOAD
+    SECRETS <--> COMMENT
+
+    %% Monitoring Connections
+    AUTH -.-> PROM
+    UPLOAD -.-> PROM
+    COMMENT -.-> PROM
+    PROM <--> GRAFANA
 
 
 ```

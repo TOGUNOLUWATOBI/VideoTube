@@ -77,8 +77,9 @@ flowchart TB
     SERVICES <-->|Query/Store| DB
     SERVICES <-->|Upload/Stream| STORAGE
     SERVICES <-->|Integrate| APIS
+```
 Detailed Diagram
-
+```mermaid
 flowchart TB
     %% Frontend
     FE[Frontend<br/>React + Vite<br/>Port: 80/443]

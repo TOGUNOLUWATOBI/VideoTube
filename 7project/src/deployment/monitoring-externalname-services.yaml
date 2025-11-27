@@ -1,0 +1,29 @@
+---
+# ExternalName Service to route to Grafana in monitoring namespace
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+  namespace: videotube
+spec:
+  type: ExternalName
+  externalName: grafana.monitoring.svc.cluster.local
+  ports:
+  - port: 3000
+    targetPort: 3000
+    protocol: TCP
+---
+# ExternalName Service to route to Prometheus in monitoring namespace
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus
+  namespace: videotube
+spec:
+  type: ExternalName
+  externalName: prometheus.monitoring.svc.cluster.local
+  ports:
+  - port: 9090
+    targetPort: 9090
+    protocol: TCP
+

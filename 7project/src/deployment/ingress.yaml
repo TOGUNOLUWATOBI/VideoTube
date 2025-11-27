@@ -16,6 +16,12 @@ metadata:
     nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
     # Enable upstream vhost for ExternalName services
     nginx.ingress.kubernetes.io/upstream-vhost: "$service_name.$namespace.svc.cluster.local"
+    # Enable CORS for Grafana
+    nginx.ingress.kubernetes.io/enable-cors: "true"
+    nginx.ingress.kubernetes.io/cors-allow-origin: "https://34.117.37.142.nip.io"
+    nginx.ingress.kubernetes.io/cors-allow-methods: "GET, POST, PUT, DELETE, OPTIONS"
+    nginx.ingress.kubernetes.io/cors-allow-credentials: "true"
+    nginx.ingress.kubernetes.io/cors-allow-headers: "DNT,X-CustomHeader,Keep-Alive,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Authorization,X-Grafana-Org-Id"
 spec:
   ingressClassName: nginx
   tls:

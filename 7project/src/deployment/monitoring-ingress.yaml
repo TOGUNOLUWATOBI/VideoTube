@@ -1,0 +1,53 @@
+---
+# Ingress for Grafana and Prometheus in monitoring namespace
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: monitoring-ingress
+  namespace: monitoring
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+    nginx.ingress.kubernetes.io/enable-cors: "true"
+    nginx.ingress.kubernetes.io/cors-allow-origin: "https://34.117.37.142.nip.io"
+    nginx.ingress.kubernetes.io/cors-allow-methods: "GET, POST, PUT, DELETE, OPTIONS"
+    nginx.ingress.kubernetes.io/cors-allow-credentials: "true"
+    nginx.ingress.kubernetes.io/cors-allow-headers: "DNT,X-CustomHeader,Keep-Alive,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Authorization,X-Grafana-Org-Id"
+    nginx.ingress.kubernetes.io/proxy-set-headers: "monitoring/grafana-proxy-headers"
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - 34.117.37.142.nip.io
+    secretName: monitoring-tls
+  rules:
+  - host: 34.117.37.142.nip.io
+    http:
+      paths:
+      # Grafana with subpath - let Grafana handle the subpath itself
+      - path: /grafana
+        pathType: Prefix
+        backend:
+          service:
+            name: grafana
+            port:
+              number: 3000
+      # Prometheus with subpath - keep the rewrite for Prometheus
+      - path: /prometheus
+        pathType: Prefix
+        backend:
+          service:
+            name: prometheus
+            port:
+              number: 9090
+---
+# ConfigMap for custom proxy headers
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-proxy-headers
+  namespace: monitoring
+data:
+  X-Forwarded-Host: "$host"
+  X-Forwarded-Proto: "$scheme"
+  X-Forwarded-For: "$proxy_add_x_forwarded_for"
+  Host: "$host"

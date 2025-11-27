@@ -338,6 +338,8 @@ spec:
           value: "https://34.117.37.142.nip.io/grafana"
         - name: GF_SERVER_SERVE_FROM_SUB_PATH
           value: "true"
+        - name: GF_SERVER_DOMAIN
+          value: "34.117.37.142.nip.io"
         - name: GF_INSTALL_PLUGINS
           value: "grafana-piechart-panel,grafana-clock-panel"
         - name: GF_AUTH_ANONYMOUS_ENABLED
@@ -345,9 +347,17 @@ spec:
         - name: GF_SECURITY_ALLOW_EMBEDDING
           value: "true"
         - name: GF_SECURITY_COOKIE_SAMESITE
-          value: "none"
+          value: "lax"
         - name: GF_SECURITY_COOKIE_SECURE
           value: "true"
+        - name: GF_AUTH_DISABLE_LOGIN_FORM
+          value: "false"
+        - name: GF_AUTH_DISABLE_SIGNOUT_MENU
+          value: "false"
+        - name: GF_SECURITY_CSRF_TRUSTED_ORIGINS
+          value: "https://34.117.37.142.nip.io"
+        - name: GF_SECURITY_CSRF_ADDITIONAL_HEADERS
+          value: "X-Forwarded-Host"
         volumeMounts:
         - name: grafana-storage
           mountPath: /var/lib/grafana
